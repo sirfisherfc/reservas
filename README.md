@@ -59,9 +59,11 @@ docs/                       — documentação
 ## Idioma (português e inglês)
 
 O site público (`index.html` e `cancelar.html`) funciona em português e em
-inglês. O idioma vem, nesta ordem, de `?lang=en|pt`, da última escolha salva no
-navegador e do idioma do navegador. As páginas em inglês do site institucional
-abrem o portal com `?lang=en`. Os textos em inglês ficam em
+inglês. Na página de reserva, a raiz é em português e `?lang=en` abre em
+inglês, independentemente da língua do navegador ou de uma escolha anterior.
+O seletor conserva os parâmetros da visita. No cancelamento, o idioma vem de
+`?lang=en|pt`, da última escolha salva e do idioma do navegador. As páginas em
+inglês do site institucional abrem o portal com `?lang=en`. Os textos ficam em
 `assets/js/i18n.js`: no HTML, cada elemento traduzido tem `data-i18n`.
 
 - Telefone: número com `+` é internacional e mantém o código do país (até 15

@@ -77,6 +77,25 @@ def run():
             # que recusou cookies Google, com SDKs externos bloqueados.
             context.add_init_script("document.cookie='sf_advertising_v2=granted.11111111-1111-4111-8111-111111111111.' + Math.floor(Date.now()/1000) + '; Path=/'")
             page = context.new_page()
+            # Idioma e canônica dependem da URL, nunca do idioma salvo ou do
+            # navegador. Variantes de campanha mantêm o idioma e a atribuição.
+            page.goto(base + '/', wait_until='networkidle')
+            for saved in ('pt', 'en'):
+                for query, lang, canonical in (
+                    ('?sf_cta=topo&utm_source=instagram', 'pt-BR', 'https://reservas.sirfisher.com.br/'),
+                    ('?lang=pt&sf_origin=home', 'pt-BR', 'https://reservas.sirfisher.com.br/'),
+                    ('?lang=en&sf_cta=abertura&utm_source=instagram', 'en', 'https://reservas.sirfisher.com.br/?lang=en'),
+                ):
+                    page.evaluate("saved => localStorage.setItem('sf-lang', saved)", saved)
+                    page.goto(base + '/' + query, wait_until='networkidle')
+                    expect(page.locator('html')).to_have_attribute('lang', lang)
+                    expect(page.locator('link[rel=canonical]')).to_have_count(1)
+                    expect(page.locator('link[rel=canonical]')).to_have_attribute('href', canonical)
+                    expect(page.locator('#reservation-form')).to_be_visible()
+                    if 'utm_source=instagram' in query:
+                        assert 'utm_source=instagram' in page.locator('[data-lang-switch]').get_attribute('href')
+                        assert 'sf_cta=' in page.locator('[data-lang-switch]').get_attribute('href')
+            print('URL_LANGUAGE_CANONICAL_AND_SWITCH_ATTRIBUTION_OK')
             page.goto(base + '/?sf_cta=topo&utm_source=instagram&utm_medium=paid_social&utm_campaign=fixture-novembro&utm_content=ig_123&utm_id=111&ad_group_id=222&ad_id=333', wait_until='networkidle')
             page.wait_for_function("dataLayer.some(e => e[1] === 'reservation_form_view')")
             events = lambda: page.evaluate("dataLayer.filter(e => e[0] === 'event').map(e => [e[1],e[2]])")

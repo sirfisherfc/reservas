@@ -1,8 +1,9 @@
 // Idioma do portal público (reserva e cancelamento): português ou inglês.
 //
 // O português continua sendo o texto escrito no HTML. Em inglês, os elementos
-// marcados com data-i18n recebem o texto de EN_HTML. O idioma vem, nesta
-// ordem, de ?lang=en|pt, da última escolha salva e do idioma do navegador.
+// marcados com data-i18n recebem o texto de EN_HTML. Na reserva, o idioma vem
+// da URL; no cancelamento, de ?lang=en|pt, da última escolha
+// salva e do idioma do navegador.
 // Um script no <head> faz a mesma escolha antes da primeira pintura e esconde
 // a página por um instante, para o visitante não ver o português piscar.
 
@@ -217,10 +218,6 @@ export function langUrl(lang) {
 export function applyTranslations(page = 'reserva') {
   const root = document.documentElement;
   root.lang = LANG === 'en' ? 'en' : 'pt-BR';
-  if (page === 'reserva') {
-    document.querySelector('link[rel="canonical"]')?.setAttribute('href',
-      'https://reservas.sirfisher.com.br/' + (LANG === 'en' ? '?lang=en' : ''));
-  }
   try { localStorage.setItem(STORAGE_KEY, LANG); } catch (e) { /* ok */ }
 
   if (LANG === 'en') {

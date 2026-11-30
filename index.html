@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Reservar mesa no Sir Fisher | Beira-Mar, Fortaleza</title>
   <meta name="description" content="Reserve sua mesa no Sir Fisher, na Beira-Mar de Fortaleza. Confirmação automática e imediata." />
-  <link rel="canonical" href="https://reservas.sirfisher.com.br/" />
   <link rel="alternate" hreflang="pt-BR" href="https://reservas.sirfisher.com.br/" />
   <link rel="alternate" hreflang="en" href="https://reservas.sirfisher.com.br/?lang=en" />
   <link rel="alternate" hreflang="x-default" href="https://reservas.sirfisher.com.br/" />
-  <!-- Idioma: ?lang=en|pt, depois a escolha salva, depois o navegador. Em
+  <!-- Idioma da reserva definido pela URL: raiz em portugues; ?lang=en em
+       ingles. A canônica e criada uma unica vez para evitar contradicao
+       entre o HTML inicial e o documento renderizado. Em
        ingles a pagina fica oculta ate o i18n.js trocar os textos (no maximo
        2,5 s), para o portugues nao piscar. Mesma regra de assets/js/i18n.js. -->
   <style>.i18n-pending body { visibility: hidden; }</style>
@@ -19,12 +20,12 @@
     var l = 'pt';
     try {
       var q = new URLSearchParams(location.search).get('lang');
-      var salvo = null;
-      try { salvo = localStorage.getItem('sf-lang'); } catch (e) {}
-      if (q === 'en' || q === 'pt') l = q;
-      else if (salvo === 'en' || salvo === 'pt') l = salvo;
-      else if (/^en\b/i.test(navigator.language || '')) l = 'en';
+      if (q === 'en') l = 'en';
     } catch (e) {}
+    var canonical = document.createElement('link');
+    canonical.rel = 'canonical';
+    canonical.href = 'https://reservas.sirfisher.com.br/' + (l === 'en' ? '?lang=en' : '');
+    document.head.appendChild(canonical);
     raiz.setAttribute('data-lang', l);
     if (l === 'en') {
       raiz.setAttribute('lang', 'en');
@@ -195,10 +196,10 @@
   </footer>
 
   <script type="module">
-    import { applyTranslations } from './assets/js/i18n.js?v=bbe19cefd4';
+    import { applyTranslations } from './assets/js/i18n.js?v=20261130a';
     applyTranslations('reserva');
   </script>
-  <script type="module" src="./assets/js/reservations.js?v=79d9422ee0"></script>
+  <script type="module" src="./assets/js/reservations.js?v=20261130a"></script>
   <script>
     (function () {
       var s = document.createElement('script');

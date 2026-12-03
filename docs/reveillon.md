@@ -269,3 +269,7 @@ python tools/reveillon_payment_browser_test.py
 ### Teste de concorrência (para repetir)
 
 Com as vendas abertas, dispare 20 chamadas simultâneas a `/rest/v1/rpc/rv_create_prebooking` na mesma mesa, com a chave anon e telefones diferentes. Deve haver exatamente 1 sucesso. Depois apague as reservas de teste.
+
+### Lugares de mesas bloqueadas
+
+Ao bloquear uma mesa, informe a quantidade de lugares indisponíveis (sugestão: capacidade padrão). Ela pode ser alterada na ficha da mesa. Os bloqueios anteriores usam a capacidade padrão até serem ajustados. Nas mesas laterais e centrais, esses lugares contam no limite e aparecem no resumo, sem alterar o número de pessoas vendidas. Bistrôs permanecem fora do limite de cadeiras. Desbloquear libera os lugares; reativar uma reserva na própria mesa substitui o bloqueio pela quantidade da reserva.

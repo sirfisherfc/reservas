@@ -268,11 +268,12 @@ function openTableSheet(tableId) {
     ['Tipo', ty.name],
     ['Pessoas', ty.min_people === ty.max_people ? `${ty.max_people}` : `${ty.min_people} a ${ty.max_people} (valor cobre ${ty.included_people})`],
     blocked ? ['Bloqueio', t.block_reason || (t.active ? 'sem motivo' : 'mesa desativada')] : null,
+    t.blocked ? ['Lugares bloqueados', t.blocked_seats] : null,
     negotiating ? ['Negociação', t.negotiation_note || 'sem observação · sem prazo'] : null,
   ]);
   if (isAdmin) {
     if (blocked) {
-      body += `<div class="rv-actions"><button class="btn btn--primary rv-wide rv-big" id="unblock-btn" type="button">Desbloquear mesa</button></div>`;
+      body += `<div class="rv-actions"><button class="btn btn--outline rv-wide" id="edit-block-btn" type="button">Alterar lugares bloqueados</button><button class="btn btn--primary rv-wide rv-big" id="unblock-btn" type="button">Desbloquear mesa</button></div>`;
     } else if (negotiating) {
       body += `<div class="rv-actions">
           <button class="btn btn--primary rv-wide rv-big" id="manual-btn" type="button">Criar reserva manual</button>
@@ -301,15 +302,24 @@ function openTableSheet(tableId) {
     if (note !== null) setNegotiating(true, note);
   });
   qs('#unneg-btn', root)?.addEventListener('click', () => setNegotiating(false, null));
-  qs('#block-btn', root)?.addEventListener('click', async () => {
-    const reason = window.prompt('Motivo do bloqueio (ex.: patrocinador, equipe):', '');
+  const blockTable = async (editing = false) => {
+    const initial = editing ? t.blocked_seats : ty.included_people;
+    const answer = window.prompt(`Quantos lugares bloquear nesta mesa? (0 a ${ty.max_people})`, String(initial));
+    if (answer === null) return;
+    if (!/^\d+$/.test(answer.trim()) || Number(answer) > ty.max_people) {
+      showToast(`Informe um número inteiro de 0 a ${ty.max_people}.`, 'danger');
+      return;
+    }
+    const reason = window.prompt('Motivo do bloqueio (ex.: patrocinador, equipe):', editing ? (t.block_reason || '') : '');
     if (reason === null) return;
-    const { error } = await supabase.rpc('rv_admin_set_table_block', { p_table_id: t.id, p_blocked: true, p_reason: reason });
+    const { error } = await supabase.rpc('rv_admin_set_table_block_seats', { p_table_id: t.id, p_blocked: true, p_reason: reason, p_seats: Number(answer) });
     if (error) { showToast(rpcError(error), 'danger'); return; }
-    showToast(`Mesa ${t.label} bloqueada.`);
+    showToast(`Mesa ${t.label}: ${Number(answer)} lugares bloqueados.`);
     closeSheet();
     loadBoard();
-  });
+  };
+  qs('#block-btn', root)?.addEventListener('click', () => blockTable());
+  qs('#edit-block-btn', root)?.addEventListener('click', () => blockTable(true));
   qs('#unblock-btn', root)?.addEventListener('click', async () => {
     const { error } = await supabase.rpc('rv_admin_set_table_block', { p_table_id: t.id, p_blocked: false, p_reason: null });
     if (error) { showToast(rpcError(error), 'danger'); return; }

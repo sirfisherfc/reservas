@@ -298,7 +298,13 @@ stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select coalesce(sum(b.adults + b.children), 0)::int
+  select (coalesce(sum(b.adults + b.children), 0) + (
+    select coalesce(sum(coalesce(t2.blocked_seats, tt2.included_people)), 0)
+    from public.rv_tables t2 join public.rv_table_types tt2 on tt2.id = t2.table_type_id
+    where t2.event_id = p_event_id and t2.active and t2.blocked and tt2.counts_toward_limit
+      and not exists (select 1 from public.rv_bookings bx where bx.id = p_exclude_booking
+                      and bx.status = 'expirada' and bx.table_id = t2.id)
+  ))::int
   from public.rv_bookings b
   join public.rv_tables t on t.id = b.table_id
   join public.rv_table_types tt on tt.id = t.table_type_id
@@ -1125,6 +1131,7 @@ begin
         'id', t.id, 'label', t.label, 'type_id', t.table_type_id,
         'x', t.x, 'y', t.y, 'w', t.w, 'h', t.h, 'rotation', t.rotation, 'shape', t.shape,
         'active', t.active, 'blocked', t.blocked, 'block_reason', t.block_reason,
+        'blocked_seats', coalesce(t.blocked_seats, (select included_people from public.rv_table_types where id = t.table_type_id)),
         'negotiating', t.negotiating, 'negotiation_note', t.negotiation_note,
         'state', public.rv_table_live_state(t.id),
         'booking', (
@@ -1729,30 +1736,56 @@ begin
 end;
 $$;
 
-create or replace function public.rv_admin_set_table_block(p_table_id uuid, p_blocked boolean, p_reason text default null)
+create or replace function public.rv_admin_set_table_block_seats(p_table_id uuid, p_blocked boolean, p_reason text, p_seats int)
 returns void
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+declare
+  t public.rv_tables%rowtype;
+  tt public.rv_table_types%rowtype;
+  v_seats int;
+  v_used int;
+  v_limit int;
 begin
   perform public.rv_require_admin();
-  perform 1 from public.rv_tables where id = p_table_id for update;
-  if not found then
-    raise exception 'TABLE_NOT_FOUND: Mesa não encontrada.';
+  select * into t from public.rv_tables where id = p_table_id for update;
+  if not found then raise exception 'TABLE_NOT_FOUND: Mesa não encontrada.'; end if;
+  select * into tt from public.rv_table_types where id = t.table_type_id;
+  v_seats := coalesce(p_seats, tt.included_people);
+  if p_blocked and (v_seats < 0 or v_seats > tt.max_people) then
+    raise exception 'INVALID_INPUT: Informe entre 0 e % lugares.', tt.max_people;
   end if;
+  perform 1 from public.rv_events where id = t.event_id for update;
   if p_blocked then
     perform public.rv_expire_due(p_table_id);
-    if exists (select 1 from public.rv_bookings b
-               where b.table_id = p_table_id and b.status in ('pre_reserva', 'sinal_pago', 'quitada')) then
+    if exists (select 1 from public.rv_bookings b where b.table_id = p_table_id and b.status in ('pre_reserva', 'sinal_pago', 'quitada')) then
       raise exception 'TABLE_HAS_BOOKING: Esta mesa tem reserva ativa. Mova ou cancele antes de bloquear.';
+    end if;
+    if tt.counts_toward_limit and t.active then
+      select seat_limit into v_limit from public.rv_events where id = t.event_id;
+      v_used := public.rv_seats_used(t.event_id) - case when t.blocked then coalesce(t.blocked_seats, tt.included_people) else 0 end;
+      if v_limit is not null and v_used + v_seats > v_limit then
+        raise exception 'SEAT_LIMIT: Restam % lugares para bloquear.', greatest(v_limit - v_used, 0);
+      end if;
     end if;
   end if;
   update public.rv_tables set blocked = coalesce(p_blocked, false),
     block_reason = case when p_blocked then nullif(trim(coalesce(p_reason, '')), '') end,
+    blocked_seats = case when p_blocked then v_seats else null end,
     negotiating = case when p_blocked then false else negotiating end,
     negotiation_note = case when p_blocked then null else negotiation_note end
   where id = p_table_id;
+end;
+$$;
+revoke all on function public.rv_admin_set_table_block_seats(uuid, boolean, text, int) from public, anon;
+grant execute on function public.rv_admin_set_table_block_seats(uuid, boolean, text, int) to authenticated, service_role;
+
+create or replace function public.rv_admin_set_table_block(p_table_id uuid, p_blocked boolean, p_reason text default null)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform public.rv_admin_set_table_block_seats(p_table_id, p_blocked, p_reason, null);
 end;
 $$;
 
@@ -1865,6 +1898,7 @@ begin
       'capacity', (select coalesce(sum(capacity), 0) from by_type),
       'seat_limit', (select e.seat_limit from public.rv_events e where e.id = v_event_id),
       'seats_used', public.rv_seats_used(v_event_id),
+      'seats_blocked', (select coalesce(sum(coalesce(t.blocked_seats, tt.included_people)), 0) from public.rv_tables t join public.rv_table_types tt on tt.id = t.table_type_id where t.event_id = v_event_id and t.active and t.blocked and tt.counts_toward_limit),
       'bistro_capacity', (select coalesce(sum(capacity), 0) from by_type where code in (select tt.code from public.rv_table_types tt where tt.event_id = v_event_id and not tt.counts_toward_limit)),
       'bistro_people', (select coalesce(sum(people_all), 0) from by_type where code in (select tt.code from public.rv_table_types tt where tt.event_id = v_event_id and not tt.counts_toward_limit)),
       'total_sold', (select coalesce(sum(total_amount), 0) from act where status in ('sinal_pago', 'quitada')),

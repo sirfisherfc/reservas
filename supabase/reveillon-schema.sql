@@ -105,6 +105,7 @@ create table if not exists public.rv_tables (
   shape text not null default 'rect' check (shape in ('rect', 'round')),
   blocked boolean not null default false,
   block_reason text check (block_reason is null or length(block_reason) <= 200),
+  blocked_seats int check (blocked_seats is null or blocked_seats >= 0),
   -- "Em negociação" marcado à mão pelo admin: sem cliente e sem prazo.
   negotiating boolean not null default false,
   negotiation_note text check (negotiation_note is null or length(negotiation_note) <= 200),
@@ -280,6 +281,7 @@ create table if not exists public.rv_table_state (
 );
 
 -- Para bancos criados antes destas colunas existirem.
+alter table public.rv_tables add column if not exists blocked_seats int check (blocked_seats is null or blocked_seats >= 0);
 alter table public.rv_events add column if not exists seat_limit int check (seat_limit is null or seat_limit > 0);
 alter table public.rv_table_types add column if not exists counts_toward_limit boolean not null default true;
 comment on column public.rv_events.seat_limit is

@@ -218,6 +218,8 @@ estão descritos em [`instagram-support.md`](instagram-support.md).
 4. No painel Supabase: **Authentication > Providers > Google**, ative o provedor e cole o Client ID e Client Secret gerados no passo 2.
 5. Em **Authentication > URL Configuration**, adicione a URL do seu site publicado (GitHub Pages) em "Redirect URLs" (ex.: `https://seuusuario.github.io/reservas/admin/dashboard.html`), além de `http://localhost:8000/admin/dashboard.html` para testes locais.
 
+6. Em **Authentication > Providers > Email**, o login por e-mail e senha fica **desligado** (auditoria de segurança de 06/12/2026): os dois sistemas só usam Google, e o provedor ligado permitia criar conta com senha fraca sem passar pelo Google. A lista de Redirect URLs guarda só os domínios em uso, além do `localhost:8000` de testes.
+
 Login com Google **não libera acesso ao painel por si só** — ele só autentica. A autorização real é feita pela tabela `app_users` (ver abaixo) e pelas policies de RLS.
 
 ## Cadastrando o primeiro administrador

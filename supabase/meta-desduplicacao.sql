@@ -20,9 +20,15 @@
 -- pelo servidor (CAPI), com o mesmo event_id. O Meta deve contar UM.
 --
 -- Rode uma unica vez no SQL Editor. E idempotente.
+--
+-- Leitura so pelo SQL Editor (postgres) ou pelo papel de leitura. Desde a
+-- auditoria de 06/12/2026 a view respeita as permissoes de quem consulta
+-- (security_invoker) e nao tem SELECT para os papeis da Data API; a
+-- migration gestao 20261206120200 aplicou isso no banco.
 -- -----------------------------------------------------------------------------
 
-create or replace view public.app_meta_desduplicacao as
+create or replace view public.app_meta_desduplicacao
+with (security_invoker = true) as
 with dias as (
   select generate_series(
     (now() at time zone 'America/Fortaleza')::date - interval '29 days',
@@ -79,4 +85,5 @@ comment on view public.app_meta_desduplicacao is
   'bater com meta_esperado_com_desduplicacao, a desduplicacao funciona; se bater '
   'com meta_sintoma_de_falha (o dobro), o event_id divergiu entre Pixel e CAPI.';
 
-grant select on public.app_meta_desduplicacao to authenticated, service_role;
+revoke all privileges on public.app_meta_desduplicacao
+  from public, anon, authenticated, service_role;

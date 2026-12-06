@@ -144,7 +144,7 @@ Peças-chave do banco:
 ## Edição de imagem com IA (Gemini)
 
 - Script: `site/tools/ia-imagem/editar.py FOTO "instrução" [--saida arq] [--modelo nome]`; `--modelos` lista os modelos da chave. Padrão: `gemini-3-pro-image`. Saída padrão em `site/_materiais/midia/output/ia/`, para aprovação antes de publicar.
-- Chave: variável de ambiente do usuário `GEMINI_API_KEY` (definir com `site/tools/ia-imagem/configurar-chave.ps1`). Conta Google pessoal rogeriof86@gmail.com, projeto `gen-lang-client-0894233383` ("Default Gemini Project"), conta de faturamento `01AD9E-A05044-67AC47`.
+- Chave: variável de ambiente do usuário `GEMINI_API_KEY` (definir com `site/tools/ia-imagem/configurar-chave.ps1`). Conta Google pessoal do proprietário, projeto "Default Gemini Project"; o identificador do projeto e a conta de faturamento estão no AI Studio.
 - Faturamento em **crédito pré-pago do AI Studio** (R$ 30 em 30/09/2026). Sem saldo pré-pago a API responde 402 "prepayment credits are depleted"; no plano gratuito os modelos de imagem têm cota 0 (429). Os R$ 40 pagos antes entraram como crédito geral da conta de faturamento (pós-pago), que não vale para a API; dá para pedir reembolso na tela de faturamento.
 - O console do Google Cloud falha no Chrome deste PC (`ERR_HTTP2_FRAME_SIZE_ERROR`, até em janela anônima). Usar o Edge ou o celular.
 

@@ -1,0 +1,12 @@
+# O GitHub Pages (Jekyll) publica o repositório inteiro. Esta lista tira do
+# site publicado o que não é página: documentação, SQL e Edge Functions do
+# Supabase e ferramentas locais. O código continua visível no GitHub, porque
+# o repositório é público; a proteção dos dados está nas permissões e no RLS
+# do banco. Auditoria de segurança de 06/12/2026, regra F1.
+exclude:
+  - README.md
+  - docs
+  - supabase
+  - tools
+  - assets/img/README.md
+  - assets/js/config.example.js

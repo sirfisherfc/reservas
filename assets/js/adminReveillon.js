@@ -869,7 +869,7 @@ function openManualForm(t) {
 }
 
 // -------------------------------------------------------------------------
-// Portaria (sem valores — admin e operador)
+// Portaria (admin e operador): o único valor é o saldo a receber na entrada
 // -------------------------------------------------------------------------
 function wireDoor() {
   qs('#door-search').addEventListener('input', renderDoor);
@@ -879,7 +879,9 @@ function wireDoor() {
       { key: 'table_label', label: 'Mesa' }, { key: 'table_type', label: 'Tipo' },
       { key: 'customer_name', label: 'Responsável' }, { key: 'adults', label: 'Adultos' },
       { key: 'children', label: 'Crianças' }, { key: 'infants', label: 'Colo' },
-      { key: 'status_txt', label: 'Status' }, { key: 'public_code', label: 'Código' },
+      { key: 'status_txt', label: 'Status' },
+      { key: 'to_receive', label: 'A receber (cartão)' }, { key: 'to_receive_pix', label: 'A receber (Pix)' },
+      { key: 'public_code', label: 'Código' },
       { key: 'customer_notes', label: 'Obs. cliente' }, { key: 'internal_notes', label: 'Obs. interna' },
     ];
     const rows = doorRows.map((r) => ({ ...r, status_txt: stateLabel(r.status) }));
@@ -904,12 +906,23 @@ function renderDoor() {
       <td>${esc(r.customer_name)}</td>
       <td>${r.people}${r.infants ? ` + ${r.infants} colo` : ''}<br><small class="text-soft">${r.adults}A ${r.children}C</small></td>
       <td>${statusBadge(r.status)}</td>
+      <td class="rv-door-due">${doorDue(r)}</td>
       <td>${esc([r.customer_notes, r.internal_notes].filter(Boolean).join(' · '))}</td>
       <td class="print-only">☐</td></tr>`).join('')
-    : '<tr><td colspan="6" class="empty-state">Nenhuma reserva ativa.</td></tr>';
+    : '<tr><td colspan="7" class="empty-state">Nenhuma reserva ativa.</td></tr>';
   const people = rows.reduce((s, r) => s + Number(r.people), 0);
   const infants = rows.reduce((s, r) => s + Number(r.infants), 0);
-  qs('#door-total').textContent = `${rows.length} mesas · ${people} pessoas${infants ? ` + ${infants} de colo` : ''}`;
+  const due = rows.reduce((s, r) => s + Number(r.to_receive || 0), 0);
+  const duePix = rows.reduce((s, r) => s + Number(r.to_receive_pix || 0), 0);
+  qs('#door-total').textContent = `${rows.length} mesas · ${people} pessoas${infants ? ` + ${infants} de colo` : ''}`
+    + (due > 0 ? ` · a receber ${money(duePix)} no Pix ou ${money(due)} no cartão` : '');
+}
+
+// Saldo a cobrar na entrada: cartão (crédito/débito) pelo valor cheio; Pix com o desconto do evento.
+function doorDue(r) {
+  const due = Number(r.to_receive || 0);
+  if (due <= 0) return '<span class="text-soft">Nada a receber</span>';
+  return `<strong>Pix ${money(Number(r.to_receive_pix || 0))}</strong><br><small>Crédito/débito ${money(due)}</small>`;
 }
 
 // -------------------------------------------------------------------------

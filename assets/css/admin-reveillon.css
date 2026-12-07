@@ -241,3 +241,7 @@ th[aria-sort="descending"] .rv-sort::after { content: '▼'; opacity: 1; }
   td, th { padding: 6px 8px; border-bottom: 1px solid #999; }
   .rv-status { border: 1px solid #999; background: none !important; color: #000 !important; }
 }
+
+/* Portaria: saldo a receber na entrada */
+.rv-door-due { white-space: nowrap; }
+.rv-door-due small { color: var(--color-text-soft); }

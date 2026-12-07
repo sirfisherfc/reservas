@@ -1156,7 +1156,9 @@ begin
 end;
 $$;
 
--- Lista da portaria: sem valores (admin e operador).
+-- Lista da portaria (admin e operador). Único valor exposto: o saldo a
+-- receber na entrada, cheio (cartão) e no Pix. Total, sinal e pagamentos
+-- continuam só para o admin (pedido do Rogério em 07/12/2026).
 create or replace function public.rv_door_list(p_slug text default null)
 returns jsonb
 language plpgsql
@@ -1178,11 +1180,14 @@ begin
       'status', b.status, 'customer_name', b.customer_name,
       'adults', b.adults, 'children', b.children, 'infants', b.infants,
       'people', b.adults + b.children,
-      'customer_notes', b.customer_notes, 'internal_notes', b.internal_notes
+      'customer_notes', b.customer_notes, 'internal_notes', b.internal_notes,
+      'to_receive', greatest(coalesce((pr.v->>'balance')::numeric, 0), 0),
+      'to_receive_pix', greatest(coalesce((pr.v->>'balance_pix')::numeric, 0), 0)
     ) order by tt.sort_order, t.sort_order, t.label)
     from public.rv_bookings b
     join public.rv_tables t on t.id = b.table_id
     join public.rv_table_types tt on tt.id = t.table_type_id
+    cross join lateral (select public.rv_price_for_booking(b.id) as v) pr
     where b.event_id = v_event_id and b.status in ('pre_reserva', 'sinal_pago', 'quitada')
   ), '[]'::jsonb);
 end;

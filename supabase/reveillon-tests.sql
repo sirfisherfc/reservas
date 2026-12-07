@@ -140,6 +140,13 @@ begin
   v_board := public.rv_staff_board()::text || public.rv_door_list()::text;
   assert v_board !~ '"(price|total|total_pix|paid_gross|paid_net|balance|deposit_min|customer_phone|customer_email|pix_key)"',
     'FALHOU: rv_staff_board/rv_door_list expõe valor ao operador';
+  -- A portaria só pode trazer o saldo a receber, nenhum outro campo novo.
+  assert not exists (
+    select 1 from jsonb_array_elements(public.rv_door_list()) e, jsonb_object_keys(e) k
+    where k not in ('table_label', 'table_type', 'public_code', 'status', 'customer_name',
+                    'adults', 'children', 'infants', 'people', 'customer_notes',
+                    'internal_notes', 'to_receive', 'to_receive_pix')
+  ), 'FALHOU: rv_door_list traz campo fora da lista da portaria';
   begin
     perform public.rv_admin_summary();
     raise exception 'FALHOU: operador leu o resumo financeiro';

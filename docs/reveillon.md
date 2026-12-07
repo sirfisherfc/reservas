@@ -158,14 +158,14 @@ A aba **Resumo** mostra: mesas vendidas por tipo, pessoas, cadeiras usadas contr
 | Nome, pessoas e observações | ✅ | ✅ | ❌ |
 | Telefone e e-mail do cliente | ✅ | ❌ | ❌ |
 | Preços, valores, pagamentos e descontos | ✅ | ❌ | só a tabela de preços e a própria simulação |
-| Portaria (sem valores) | ✅ | ✅ | ❌ |
+| Portaria (só o saldo a receber, no Pix e no cartão) | ✅ | ✅ | ❌ |
 | Resumo financeiro / CSV com valores | ✅ | ❌ | ❌ |
 | Registrar pagamento e demais ações | ✅ | ❌ | ❌ |
 | Configurações | ✅ | ❌ | ❌ |
 
 Essas restrições são garantidas **no banco**, não só na tela:
 - O operador não tem leitura das tabelas com valor (`rv_bookings`, `rv_payments`, `rv_lot_prices`, `rv_events`).
-- As funções `rv_staff_board` e `rv_door_list` só incluem campos financeiros quando quem chama é admin.
+- `rv_staff_board` só inclui campos financeiros quando quem chama é admin. `rv_door_list` mostra a toda a equipe apenas o saldo a receber na entrada (`to_receive`, cheio, para crédito/débito, e `to_receive_pix`, com o desconto do Pix), desde 07/12/2026 a pedido do Rogério; total, sinal e pagamentos seguem só para o admin.
 - O público (chave anon) só lê `rv_table_state`, que tem id da mesa e estado, e usa as funções `rv_public_event`, `rv_simulate` e `rv_create_prebooking`.
 
 ## E-mails automáticos

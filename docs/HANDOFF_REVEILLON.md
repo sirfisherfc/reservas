@@ -34,7 +34,7 @@ Atualizado em 30/09/2026 (página indexável movida para o www). Este documento 
 - **Pix com desconto** (`rv_events.pix_discount_pct`: 8% em 30/09/2026; era 5% no lançamento): cada Pix de R$ X abate X ÷ (1 − desconto) do valor cheio. Cartão só presencial. Não há gateway nem link de pagamento.
 - **Crianças:** de colo não pagam e não contam para o mínimo. Até 11 anos têm R$ 100 de desconto cada.
 - **Datas:** saldo até 20/12/2026. Termos: reembolso em até 7 dias, nada após 25/12/2026.
-- **Operador** vê só o mapa (status, nome, pessoas, observações) e a portaria, **sem valores**. Isso é garantido no banco, não só na tela.
+- **Operador** vê só o mapa (status, nome, pessoas, observações) e a portaria. O único valor que chega a ele é o **saldo a receber na entrada** da portaria (Pix com desconto e crédito/débito cheio), liberado em 07/12/2026 para a portaria cobrar no dia. Total, sinal e pagamentos continuam fora; isso é garantido no banco, não só na tela.
 
 ## Onde está cada coisa
 

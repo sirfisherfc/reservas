@@ -918,8 +918,8 @@ function renderDoor() {
   const due = open.reduce((s, r) => s + Number(r.to_receive || 0), 0);
   const duePix = open.reduce((s, r) => s + Number(r.to_receive_pix || 0), 0);
   qs('#door-total').textContent = `${rows.length} mesas · ${people} pessoas${infants ? ` + ${infants} de colo` : ''}`
-    + (open.length ? ` · faltam ${open.length} mesas: ${money(duePix)} no Pix ou ${money(due)} no cartão` : '')
-    + (done ? ` · ${done} já acertadas na portaria` : '');
+    + (open.length ? ` · ${open.length === 1 ? 'falta 1 mesa' : `faltam ${open.length} mesas`}: ${money(duePix)} no Pix ou ${money(due)} no cartão` : '')
+    + (done ? ` · ${done === 1 ? '1 já acertou' : `${done} já acertaram`} na portaria` : '');
 }
 
 // Saldo a cobrar na entrada: cartão (crédito/débito) pelo valor cheio; Pix com o desconto do evento.

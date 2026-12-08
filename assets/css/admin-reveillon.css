@@ -248,3 +248,12 @@ th[aria-sort="descending"] .rv-sort::after { content: '▼'; opacity: 1; }
 .rv-door-mark { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; cursor: pointer; font-size: .9rem; }
 .rv-door-mark input { width: 20px; height: 20px; }
 .rv-door-done { opacity: .5; text-decoration: line-through; }
+
+/* Portaria: observação recolhida atrás de um botão */
+.rv-door-obs { width: 1%; white-space: nowrap; text-align: center; }
+.rv-door-obs-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--color-border, #d1d5db); border-radius: 999px; background: #fff; cursor: pointer; font-size: .85rem; }
+.rv-door-obs-btn[aria-expanded="true"] { background: var(--color-bg-soft, #f3f4f6); }
+.rv-door-notes td { padding-top: 0; border-top: 0; font-size: .92rem; }
+.rv-door-notes div + div { margin-top: 4px; }
+.rv-door-notes.is-closed { display: none; }
+@media print { .rv-door-notes.is-closed { display: table-row; } }

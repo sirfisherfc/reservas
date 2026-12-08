@@ -22,6 +22,7 @@ let editMode = false;
 let editState = null;        // { pos: {id: {x,y,rotation}}, map, mapChanged, selected }
 let exportRows = [];
 let doorRows = [];
+const doorNotesOpen = new Set(); // códigos com observação aberta na portaria
 
 const METHOD_LABELS = { pix: 'Pix', debito: 'Débito', credito: 'Crédito' };
 const ACTIVE = ['pre_reserva', 'sinal_pago', 'quitada'];
@@ -874,6 +875,13 @@ function openManualForm(t) {
 function wireDoor() {
   qs('#door-search').addEventListener('input', renderDoor);
   qs('#door-tbody').addEventListener('change', onDoorMark);
+  qs('#door-tbody').addEventListener('click', (ev) => {
+    const btn = ev.target.closest('button[data-notes]');
+    if (!btn) return;
+    const code = btn.dataset.notes;
+    if (doorNotesOpen.has(code)) doorNotesOpen.delete(code); else doorNotesOpen.add(code);
+    renderDoor();
+  });
   qs('#door-print').addEventListener('click', () => window.print());
   qs('#door-csv').addEventListener('click', () => {
     const cols = [
@@ -908,8 +916,8 @@ function renderDoor() {
       <td>${r.people}${r.infants ? ` + ${r.infants} colo` : ''}<br><small class="text-soft">${r.adults}A ${r.children}C</small></td>
       <td>${statusBadge(r.status)}</td>
       <td class="rv-door-due">${doorDue(r)}</td>
-      <td>${esc([r.customer_notes, r.internal_notes].filter(Boolean).join(' · '))}</td>
-      <td class="print-only">☐</td></tr>`).join('')
+      <td class="rv-door-obs">${doorNotesButton(r)}</td>
+      <td class="print-only">☐</td></tr>${doorNotesRow(r)}`).join('')
     : '<tr><td colspan="7" class="empty-state">Nenhuma reserva ativa.</td></tr>';
   const people = rows.reduce((s, r) => s + Number(r.people), 0);
   const infants = rows.reduce((s, r) => s + Number(r.infants), 0);
@@ -923,6 +931,22 @@ function renderDoor() {
 }
 
 // Saldo a cobrar na entrada: cartão (crédito/débito) pelo valor cheio; Pix com o desconto do evento.
+// Observações ficam recolhidas atrás de um botão; na impressão saem sempre.
+function doorNotesButton(r) {
+  if (!r.customer_notes && !r.internal_notes) return '';
+  const open = doorNotesOpen.has(r.public_code);
+  return `<button type="button" class="rv-door-obs-btn no-print" data-notes="${esc(r.public_code)}" aria-expanded="${open}"
+    title="${open ? 'Ocultar' : 'Ver'} observação">📝<span>${open ? 'Ocultar' : 'Ver'}</span></button>`;
+}
+
+function doorNotesRow(r) {
+  if (!r.customer_notes && !r.internal_notes) return '';
+  const parts = [];
+  if (r.customer_notes) parts.push(`<div><small class="text-soft">Cliente</small> ${esc(r.customer_notes)}</div>`);
+  if (r.internal_notes) parts.push(`<div><small class="text-soft">Interna</small> ${esc(r.internal_notes)}</div>`);
+  return `<tr class="rv-door-notes${doorNotesOpen.has(r.public_code) ? '' : ' is-closed'}"><td colspan="7">${parts.join('')}</td></tr>`;
+}
+
 // A marcação "Recebido" é só apoio da portaria: não registra pagamento nem muda o saldo.
 function doorDue(r) {
   const due = Number(r.to_receive || 0);

@@ -245,3 +245,6 @@ th[aria-sort="descending"] .rv-sort::after { content: '▼'; opacity: 1; }
 /* Portaria: saldo a receber na entrada */
 .rv-door-due { white-space: nowrap; }
 .rv-door-due small { color: var(--color-text-soft); }
+.rv-door-mark { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; cursor: pointer; font-size: .9rem; }
+.rv-door-mark input { width: 20px; height: 20px; }
+.rv-door-done { opacity: .5; text-decoration: line-through; }

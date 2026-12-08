@@ -873,6 +873,7 @@ function openManualForm(t) {
 // -------------------------------------------------------------------------
 function wireDoor() {
   qs('#door-search').addEventListener('input', renderDoor);
+  qs('#door-tbody').addEventListener('change', onDoorMark);
   qs('#door-print').addEventListener('click', () => window.print());
   qs('#door-csv').addEventListener('click', () => {
     const cols = [
@@ -912,17 +913,41 @@ function renderDoor() {
     : '<tr><td colspan="7" class="empty-state">Nenhuma reserva ativa.</td></tr>';
   const people = rows.reduce((s, r) => s + Number(r.people), 0);
   const infants = rows.reduce((s, r) => s + Number(r.infants), 0);
-  const due = rows.reduce((s, r) => s + Number(r.to_receive || 0), 0);
-  const duePix = rows.reduce((s, r) => s + Number(r.to_receive_pix || 0), 0);
+  const open = rows.filter((r) => Number(r.to_receive || 0) > 0 && !r.door_received_at);
+  const done = rows.filter((r) => Number(r.to_receive || 0) > 0 && r.door_received_at).length;
+  const due = open.reduce((s, r) => s + Number(r.to_receive || 0), 0);
+  const duePix = open.reduce((s, r) => s + Number(r.to_receive_pix || 0), 0);
   qs('#door-total').textContent = `${rows.length} mesas · ${people} pessoas${infants ? ` + ${infants} de colo` : ''}`
-    + (due > 0 ? ` · a receber ${money(duePix)} no Pix ou ${money(due)} no cartão` : '');
+    + (open.length ? ` · faltam ${open.length} mesas: ${money(duePix)} no Pix ou ${money(due)} no cartão` : '')
+    + (done ? ` · ${done} já acertadas na portaria` : '');
 }
 
 // Saldo a cobrar na entrada: cartão (crédito/débito) pelo valor cheio; Pix com o desconto do evento.
+// A marcação "Recebido" é só apoio da portaria: não registra pagamento nem muda o saldo.
 function doorDue(r) {
   const due = Number(r.to_receive || 0);
   if (due <= 0) return '<span class="text-soft">Nada a receber</span>';
-  return `<strong>Pix ${money(Number(r.to_receive_pix || 0))}</strong><br><small>Crédito/débito ${money(due)}</small>`;
+  const done = !!r.door_received_at;
+  const who = done ? `${timeBR(r.door_received_at)}${r.door_received_by ? ` · ${esc(r.door_received_by)}` : ''}` : '';
+  return `<div class="${done ? 'rv-door-done' : ''}"><strong>Pix ${money(Number(r.to_receive_pix || 0))}</strong><br><small>Crédito/débito ${money(due)}</small></div>
+    <label class="rv-door-mark no-print"><input type="checkbox" data-code="${esc(r.public_code)}"${done ? ' checked' : ''}> Recebido${done ? ` <small>${who}</small>` : ''}</label>
+    ${done ? `<span class="print-only">Recebido ${who}</span>` : ''}`;
+}
+
+async function onDoorMark(ev) {
+  const box = ev.target.closest('input[type="checkbox"][data-code]');
+  if (!box) return;
+  box.disabled = true;
+  const { data, error } = await supabase.rpc('rv_door_mark', { p_public_code: box.dataset.code, p_received: box.checked });
+  if (error) {
+    box.checked = !box.checked;
+    box.disabled = false;
+    alertPage(rpcError(error));
+    return;
+  }
+  const row = doorRows.find((r) => r.public_code === box.dataset.code);
+  if (row) Object.assign(row, data || {});
+  renderDoor();
 }
 
 // -------------------------------------------------------------------------

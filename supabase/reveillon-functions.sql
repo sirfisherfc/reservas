@@ -1182,14 +1182,58 @@ begin
       'people', b.adults + b.children,
       'customer_notes', b.customer_notes, 'internal_notes', b.internal_notes,
       'to_receive', greatest(coalesce((pr.v->>'balance')::numeric, 0), 0),
-      'to_receive_pix', greatest(coalesce((pr.v->>'balance_pix')::numeric, 0), 0)
+      'to_receive_pix', greatest(coalesce((pr.v->>'balance_pix')::numeric, 0), 0),
+      'door_received_at', dc.marked_at, 'door_received_by', dau.name
     ) order by tt.sort_order, t.sort_order, t.label)
     from public.rv_bookings b
     join public.rv_tables t on t.id = b.table_id
     join public.rv_table_types tt on tt.id = t.table_type_id
     cross join lateral (select public.rv_price_for_booking(b.id) as v) pr
+    left join public.rv_door_checks dc on dc.booking_id = b.id
+    left join public.app_users dau on dau.id = dc.marked_by_user_id
     where b.event_id = v_event_id and b.status in ('pre_reserva', 'sinal_pago', 'quitada')
   ), '[]'::jsonb);
+end;
+$$;
+
+-- Marcação de apoio da portaria (admin e operador). Não registra pagamento.
+create or replace function public.rv_door_mark(p_public_code text, p_received boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_booking_id uuid;
+begin
+  if not public.fn_is_active_staff() then
+    raise exception 'FORBIDDEN: Acesso restrito à equipe.';
+  end if;
+  select b.id into v_booking_id
+  from public.rv_bookings b
+  where b.public_code = p_public_code
+    and b.event_id = public.rv_resolve_event(null)
+    and b.status in ('pre_reserva', 'sinal_pago', 'quitada');
+  if v_booking_id is null then
+    raise exception 'NOT_FOUND: Reserva não encontrada na lista da portaria.';
+  end if;
+
+  if coalesce(p_received, false) then
+    insert into public.rv_door_checks (booking_id, marked_by_user_id)
+    values (v_booking_id, public.fn_current_app_user_id())
+    on conflict (booking_id) do nothing;
+  else
+    delete from public.rv_door_checks where booking_id = v_booking_id;
+  end if;
+
+  return (
+    select jsonb_build_object(
+      'door_received_at', dc.marked_at,
+      'door_received_by', au.name)
+    from (select 1) x
+    left join public.rv_door_checks dc on dc.booking_id = v_booking_id
+    left join public.app_users au on au.id = dc.marked_by_user_id
+  );
 end;
 $$;
 

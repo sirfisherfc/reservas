@@ -295,3 +295,15 @@ alter table public.notification_queue
 
 create index if not exists idx_notification_queue_rv_booking
   on public.notification_queue(rv_booking_id) where rv_booking_id is not null;
+
+-- =========================================================================
+-- rv_door_checks — marcação de apoio da portaria: "recebido na entrada".
+-- Não é pagamento: não entra em rv_payments, não muda saldo nem status.
+-- Serve só para quem está na portaria saber quem já acertou. Desmarcar
+-- apaga a linha. Escrita só pela função rv_door_mark (admin e operador).
+-- =========================================================================
+create table if not exists public.rv_door_checks (
+  booking_id uuid primary key references public.rv_bookings(id) on delete cascade,
+  marked_by_user_id uuid references public.app_users(id) on delete set null,
+  marked_at timestamptz not null default now()
+);

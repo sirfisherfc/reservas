@@ -166,6 +166,7 @@ A aba **Resumo** mostra: mesas vendidas por tipo, pessoas, cadeiras usadas contr
 Essas restrições são garantidas **no banco**, não só na tela:
 - O operador não tem leitura das tabelas com valor (`rv_bookings`, `rv_payments`, `rv_lot_prices`, `rv_events`).
 - `rv_staff_board` só inclui campos financeiros quando quem chama é admin. `rv_door_list` mostra a toda a equipe apenas o saldo a receber na entrada (`to_receive`, cheio, para crédito/débito, e `to_receive_pix`, com o desconto do Pix), desde 07/12/2026 a pedido do Rogério; total, sinal e pagamentos seguem só para o admin.
+- Na portaria, a caixa **Recebido** (admin e operador) é só apoio para quem está na entrada: grava em `rv_door_checks` pela função `rv_door_mark`, com quem marcou e a hora. Não registra pagamento, não muda saldo nem status; desmarcar apaga a marca. Depois da festa, lançar os pagamentos de verdade em cada reserva.
 - O público (chave anon) só lê `rv_table_state`, que tem id da mesa e estado, e usa as funções `rv_public_event`, `rv_simulate` e `rv_create_prebooking`.
 
 ## E-mails automáticos

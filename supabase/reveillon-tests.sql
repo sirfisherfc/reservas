@@ -145,7 +145,8 @@ begin
     select 1 from jsonb_array_elements(public.rv_door_list()) e, jsonb_object_keys(e) k
     where k not in ('table_label', 'table_type', 'public_code', 'status', 'customer_name',
                     'adults', 'children', 'infants', 'people', 'customer_notes',
-                    'internal_notes', 'to_receive', 'to_receive_pix')
+                    'internal_notes', 'to_receive', 'to_receive_pix',
+                    'door_received_at', 'door_received_by')
   ), 'FALHOU: rv_door_list traz campo fora da lista da portaria';
   begin
     perform public.rv_admin_summary();

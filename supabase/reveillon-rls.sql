@@ -24,6 +24,7 @@ alter table public.rv_bookings enable row level security;
 alter table public.rv_payments enable row level security;
 alter table public.rv_booking_history enable row level security;
 alter table public.rv_table_state enable row level security;
+alter table public.rv_door_checks enable row level security;
 
 -- Limpa policies antigas para o arquivo poder ser reaplicado.
 do $$
@@ -76,8 +77,9 @@ create policy rv_table_state_select_all on public.rv_table_state
 -- =========================================================================
 revoke all on public.rv_events, public.rv_terms, public.rv_table_types, public.rv_tables,
   public.rv_lots, public.rv_lot_prices, public.rv_bookings, public.rv_payments,
-  public.rv_booking_history, public.rv_table_state
+  public.rv_booking_history, public.rv_table_state, public.rv_door_checks
   from anon, authenticated;
+-- rv_door_checks: sem grant direto; leitura por rv_door_list, escrita por rv_door_mark.
 
 grant select on public.rv_table_state to anon, authenticated;
 
@@ -114,6 +116,7 @@ grant execute on function public.rv_create_prebooking(uuid, int, int, int, text,
 -- staff (a própria função confere o perfil e o que devolve)
 grant execute on function public.rv_staff_board(text) to authenticated;
 grant execute on function public.rv_door_list(text) to authenticated;
+grant execute on function public.rv_door_mark(text, boolean) to authenticated;
 
 -- admin (todas chamam rv_require_admin())
 grant execute on function public.rv_booking_detail(uuid) to authenticated;

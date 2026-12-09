@@ -1,6 +1,6 @@
 import { supabase } from './supabaseClient.js';
 import { requireStaff, mountLayout } from './adminGuard.js';
-import { isUnrecordedAttendance, requireAttendanceReview } from './adminAttendance.js?v=20261209d';
+import { isUnrecordedAttendance, requireAttendanceReview } from './adminAttendance.js?v=20261209e';
 import { fetchAvailableSlots } from './availability.js';
 import {
   qs, qsa, todayISO, addDaysISO, formatDateBR, formatTimeBR, formatDateTimeBR,
@@ -9,6 +9,7 @@ import {
 } from './utils.js';
 
 let appUser = null;
+let refreshPendingAttendance;
 let pageRows = [];
 let currentRange = 'today';
 let filterDebounceTimer;
@@ -59,7 +60,7 @@ async function init() {
   appUser = await requireStaff({ adminOnly: false });
   if (!appUser) return;
   await mountLayout(appUser, 'reservas');
-  await requireAttendanceReview();
+  refreshPendingAttendance = await requireAttendanceReview();
 
   if (appUser.role !== 'admin') {
     qs('#export-csv-btn').classList.add('hidden');
@@ -636,6 +637,7 @@ async function saveReservationEdit(id) {
   }
 
   showToast('Reserva atualizada.');
+  void refreshPendingAttendance();
   closeModal();
   await loadReservations();
 }
@@ -663,6 +665,7 @@ async function changeStatus(id, newStatus, note = null) {
   }
 
   showToast('Status atualizado.');
+  void refreshPendingAttendance();
   return true;
 }
 
@@ -864,6 +867,7 @@ async function submitNewReservation(evt) {
   }
 
   showToast('Reserva criada com sucesso.');
+  void refreshPendingAttendance();
   closeModal();
   await loadReservations();
 }

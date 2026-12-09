@@ -1,6 +1,6 @@
 import { supabase } from './supabaseClient.js';
 import { requireStaff, mountLayout } from './adminGuard.js';
-import { requireAttendanceReview } from './adminAttendance.js?v=20261209d';
+import { requireAttendanceReview } from './adminAttendance.js?v=20261209e';
 import {
   qs, qsa, todayISO, addDaysISO, toISODate, formatDateBR, formatTimeBR,
   statusLabel,

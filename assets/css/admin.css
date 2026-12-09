@@ -776,14 +776,7 @@ button.cal-day.cal-day--muted {
 }
 
 .attendance-dialog::backdrop {
-  background: rgba(20, 26, 26, 0.5);
-}
-
-.attendance-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  background: rgba(20, 26, 26, 0.58);
 }
 
 .attendance-title {
@@ -796,7 +789,11 @@ button.cal-day.cal-day--muted {
   outline: none;
 }
 
-.attendance-exit {
+.attendance-summary {
+  margin: 6px 0 18px;
+}
+
+.attendance-postpone {
   min-height: 44px;
   background: transparent;
   border: 0;
@@ -804,6 +801,26 @@ button.cal-day.cal-day--muted {
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
+  margin-top: 8px;
+  padding: 0;
+}
+
+.attendance-postpone:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.attendance-reminder:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }
 
 .attendance-row {
@@ -814,14 +831,35 @@ button.cal-day.cal-day--muted {
   overflow-wrap: anywhere;
 }
 
-.attendance-row textarea {
-  display: block;
-  resize: vertical;
+.attendance-name {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.25;
 }
 
-.attendance-row textarea::placeholder {
-  color: var(--color-text-soft);
-  opacity: 1;
+.attendance-code {
+  font-size: 0.83rem;
+}
+
+.attendance-details {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  font-variant-numeric: tabular-nums;
+}
+
+.attendance-details dt {
+  font-size: 0.8rem;
+}
+
+.attendance-details dd {
+  margin: 3px 0 0;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .attendance-choices {
@@ -832,6 +870,7 @@ button.cal-day.cal-day--muted {
 
 .attendance-choices .btn {
   min-height: 44px;
+  border-color: var(--color-text-soft);
 }
 
 .attendance-choices .btn:hover:not(:disabled) {

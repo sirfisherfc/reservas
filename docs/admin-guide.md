@@ -74,11 +74,13 @@ Ao abrir o **Dashboard** ou **Reservas**, administradores e operadores devem
 registrar **Compareceu** ou **Não compareceu** para cada reserva ainda
 confirmada cujo horário passou há pelo menos uma hora. A fila inclui reservas
 com data a partir de sete dias atrás e segue o horário de Fortaleza. O painel
-registra quem respondeu e só libera as telas quando a fila fica vazia.
+registra quem respondeu. Para acessar a tela antes de concluir a fila, use
+**Responder depois**. O total em aberto fica no topo com o botão
+**Revisar comparecimentos**. O card reaparece na próxima abertura enquanto
+houver pendências.
 
-O card mostra uma reserva por vez. Use **O que aconteceu?** para acrescentar
-uma observação, se tiver contexto. O histórico exibe a observação junto com
-o desfecho, quem registrou e quando.
+O card mostra uma reserva por vez, com nome, data, horário e quantidade de
+pessoas. O histórico registra o desfecho, quem respondeu e quando.
 
 Reservas confirmadas anteriores a esse período aparecem como **Sem registro
 de presença**. O status gravado permanece disponível para revisão quando a

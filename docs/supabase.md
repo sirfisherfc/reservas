@@ -202,9 +202,11 @@ em reservas antigas que já tenham data fora desse intervalo.
 
 A migration `20261209204313_registrar_comparecimento_pendente.sql` do gestao
 cria a view `app_reservas_comparecimento_pendente` com o RLS de reservas.
-A função `fn_registrar_comparecimento_pendente` valida os sete dias
-anteriores no fuso de Fortaleza e registra a baixa somente se a reserva
-ainda estiver confirmada, usando a função de mudança de status existente.
+A migration `20261209205117_comparecimento_apos_uma_hora.sql` inclui na fila
+as reservas ainda confirmadas com data a partir de sete dias atrás, uma hora
+após o horário marcado no fuso de Fortaleza. A função
+`fn_registrar_comparecimento_pendente` valida a elegibilidade na mesma view
+e usa a função de mudança de status existente para registrar a baixa.
 
 A migration `20261209204537_oculta_dados_reservas_antigas_operadores.sql`
 limita o acesso do operador a reservas, clientes e histórico de status pelo

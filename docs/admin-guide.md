@@ -72,8 +72,9 @@ Quando o **admin ou operador** cria uma reserva manual, os limites pensados para
 
 Ao abrir o **Dashboard** ou **Reservas**, administradores e operadores devem
 registrar **Compareceu** ou **Não compareceu** para cada reserva ainda
-confirmada dos sete dias anteriores. O painel registra quem respondeu e só
-libera as telas quando a fila fica vazia. O período segue a data de Fortaleza.
+confirmada cujo horário passou há pelo menos uma hora. A fila inclui reservas
+com data a partir de sete dias atrás e segue o horário de Fortaleza. O painel
+registra quem respondeu e só libera as telas quando a fila fica vazia.
 
 Reservas confirmadas anteriores a esse período aparecem como **Sem registro
 de presença**. O status gravado permanece disponível para revisão quando a

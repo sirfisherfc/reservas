@@ -4,11 +4,11 @@ import { fetchAvailableSlots } from './availability.js';
 import {
   qs, qsa, todayISO, addDaysISO, formatDateBR, formatTimeBR, formatDateTimeBR,
   statusLabel, showToast, toCSV, downloadTextFile, setLoading, maskPhoneBR,
-  getQueryParam, reservationOriginLabel,
+  getQueryParam,
 } from './utils.js';
 
 let appUser = null;
-let allRows = [];
+let pageRows = [];
 let currentRange = 'today';
 let filterDebounceTimer;
 let nrDebounceTimer;
@@ -18,8 +18,11 @@ let nrDebounceTimer;
 const PARTY_SHORTCUTS = 20;
 const CUSTOM_TIME = '__custom';
 const PAGE_SIZE = 50;
-let currentLimit = PAGE_SIZE;
-let hasMore = false;
+let currentPage = 1;
+let totalPages = 0;
+let sortField = 'reservation_date';
+let sortAscending = true;
+let reservationsRequest;
 
 const STATUS_ACTIONS = [
   { status: 'compareceu', label: 'Compareceu' },
@@ -59,12 +62,11 @@ async function init() {
 
   wireFilters();
   applyDateFromQuery();
+  updateSortHeaders();
   qs('#new-reservation-btn').addEventListener('click', openNewReservationModal);
   qs('#export-csv-btn').addEventListener('click', exportCSV);
-  qs('#load-more-btn').addEventListener('click', () => {
-    currentLimit += PAGE_SIZE;
-    loadReservations();
-  });
+  qs('#previous-page-btn').addEventListener('click', () => changePage(-1));
+  qs('#next-page-btn').addEventListener('click', () => changePage(1));
 
   await loadReservations();
 }
@@ -78,7 +80,6 @@ function applyDateFromQuery() {
 
   qs('#filter-date').value = date;
   qsa('#range-chips .chip').forEach((chip) => chip.classList.remove('is-active'));
-  qs('#sort-field').value = 'reservation_date-asc';
 }
 
 function wireFilters() {
@@ -88,25 +89,70 @@ function wireFilters() {
       chip.classList.add('is-active');
       currentRange = chip.dataset.range;
       qs('#filter-date').value = '';
-      currentLimit = PAGE_SIZE;
-      qs('#sort-field').value = currentRange === 'all' ? 'created_at-desc' : 'reservation_date-asc';
-      loadReservations();
+      setSort(currentRange === 'all' ? 'created_at' : 'reservation_date', currentRange !== 'all');
     });
   });
 
-  qs('#filter-date').addEventListener('change', () => {
-    currentLimit = PAGE_SIZE;
-    loadReservations();
-  });
-  qs('#filter-status').addEventListener('change', renderTable);
+  qs('#filter-date').addEventListener('change', loadFirstPage);
+  qs('#filter-status').addEventListener('change', loadFirstPage);
   qs('#filter-search').addEventListener('input', () => {
     clearTimeout(filterDebounceTimer);
-    filterDebounceTimer = setTimeout(renderTable, 200);
+    reservationsRequest?.abort();
+    updatePagination(true);
+    filterDebounceTimer = setTimeout(loadFirstPage, 200);
   });
-  qs('#sort-field').addEventListener('change', () => {
-    currentLimit = PAGE_SIZE;
-    loadReservations();
+
+  qsa('#reservations-head [data-sort]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const field = button.dataset.sort;
+      setSort(field, field === sortField ? !sortAscending : field !== 'created_at');
+    });
   });
+}
+
+function setSort(field, ascending) {
+  sortField = field;
+  sortAscending = ascending;
+  updateSortHeaders();
+  loadFirstPage();
+}
+
+function updateSortHeaders() {
+  qsa('#reservations-head [data-sort]').forEach((button) => {
+    const active = button.dataset.sort === sortField;
+    button.classList.toggle('is-active', active);
+    qs('.th-sort__arrow', button).textContent = active ? (sortAscending ? '▲' : '▼') : '↕';
+    if (active) {
+      button.parentElement.setAttribute('aria-sort', sortAscending ? 'ascending' : 'descending');
+    } else {
+      button.parentElement.removeAttribute('aria-sort');
+    }
+  });
+}
+
+function loadFirstPage() {
+  currentPage = 1;
+  return loadReservations();
+}
+
+async function changePage(step) {
+  const page = currentPage + step;
+  if (page < 1 || page > totalPages) return;
+
+  currentPage = page;
+  if (await loadReservations()) {
+    qs('#reservations-table').scrollIntoView({ block: 'start' });
+  }
+}
+
+function updatePagination(loading) {
+  qs('#reservations-pagination').classList.toggle('hidden', totalPages === 0);
+  qs('#previous-page-btn').disabled = loading || currentPage <= 1;
+  qs('#next-page-btn').disabled = loading || currentPage >= totalPages;
+  qs('#export-csv-btn').disabled = loading || pageRows.length === 0;
+  if (!loading) {
+    qs('#reservations-page-label').textContent = totalPages ? `Página ${currentPage} de ${totalPages}` : '';
+  }
 }
 
 function getDateRange() {
@@ -124,63 +170,76 @@ function getDateRange() {
 }
 
 async function loadReservations() {
+  clearTimeout(filterDebounceTimer);
+  reservationsRequest?.abort();
+  reservationsRequest = new AbortController();
+  const { signal } = reservationsRequest;
   const tbody = qs('#reservations-tbody');
+  pageRows = [];
+  updatePagination(true);
+  tbody.setAttribute('aria-busy', 'true');
   tbody.innerHTML = '<tr><td colspan="11" class="empty-state">Carregando…</td></tr>';
   qs('#reservations-alert').innerHTML = '';
 
   const range = getDateRange();
-  const [sortField, sortDir] = qs('#sort-field').value.split('-');
-  const ascending = sortDir === 'asc';
-
+  const statusFilter = qs('#filter-status').value;
+  const search = qs('#filter-search').value.trim();
+  const offset = (currentPage - 1) * PAGE_SIZE;
   let query = supabase
-    .from('reservations')
-    .select('id, public_code, reservation_date, reservation_time, party_size, status, source, openai_oppref, utm_source, utm_campaign, chatgpt_campaign_id, customer_name_snapshot, customer_phone_snapshot, customer_notes, created_at')
-    .order(sortField, { ascending });
+    .from('app_reservas_lista')
+    .select('id, public_code, reservation_date, reservation_time, party_size, status, source, openai_oppref, utm_source, utm_campaign, chatgpt_campaign_id, customer_name_snapshot, customer_phone_snapshot, customer_notes, created_at, origin_label', { count: 'exact' })
+    .order(sortField, { ascending: sortAscending, nullsFirst: false });
 
   if (sortField === 'reservation_date') {
-    query = query.order('reservation_time', { ascending });
+    query = query.order('reservation_time', { ascending: sortAscending });
   }
-
+  if (sortField === 'reservation_time') {
+    query = query.order('reservation_date', { ascending: sortAscending });
+  }
   if (range) {
-    query = query.gte('reservation_date', range.from).lte('reservation_date', range.to).limit(500);
-  } else {
-    query = query.range(0, currentLimit - 1);
+    query = query.gte('reservation_date', range.from).lte('reservation_date', range.to);
+  }
+  if (statusFilter) query = query.eq('status', statusFilter);
+  if (search) {
+    // PostgreSQL interpreta tudo após ***= como texto literal, inclusive pontuação.
+    query = query.filter('search_text', 'imatch', '***=' + search);
   }
 
-  const { data, error } = await query;
+  const { data, error, count, status } = await query
+    .order('id')
+    .range(offset, offset + PAGE_SIZE - 1)
+    .abortSignal(signal);
+  if (signal.aborted) return false;
 
+  // Se a lista diminuiu e a página deixou de existir, volta à primeira.
+  if (currentPage > 1 && (status === 416 || (data && !data.length))) {
+    return loadFirstPage();
+  }
+
+  tbody.removeAttribute('aria-busy');
   if (error) {
-    qs('#reservations-alert').innerHTML = `<div class="alert alert--danger">Erro ao carregar reservas: ${error.message}</div>`;
+    qs('#reservations-alert').innerHTML = `<div class="alert alert--danger" role="alert">Erro ao carregar reservas: ${escapeHtml(error.message)}</div>`;
     tbody.innerHTML = '';
-    return;
+    totalPages = 0;
+    updatePagination(false);
+    return false;
   }
 
-  allRows = data || [];
-  hasMore = !range && allRows.length === currentLimit;
-  qs('#load-more-btn').classList.toggle('hidden', !hasMore);
+  pageRows = data || [];
+  totalPages = Math.ceil(count / PAGE_SIZE);
   renderTable();
+  updatePagination(false);
+  return true;
 }
 
 function renderTable() {
   const tbody = qs('#reservations-tbody');
-  const statusFilter = qs('#filter-status').value;
-  const search = qs('#filter-search').value.trim().toLowerCase();
-
-  const filtered = allRows.filter((r) => {
-    if (statusFilter && r.status !== statusFilter) return false;
-    if (search) {
-      const haystack = `${r.customer_name_snapshot} ${r.customer_phone_snapshot} ${r.public_code}`.toLowerCase();
-      if (!haystack.includes(search)) return false;
-    }
-    return true;
-  });
-
-  if (!filtered.length) {
+  if (!pageRows.length) {
     tbody.innerHTML = '<tr><td colspan="11" class="empty-state">Nenhuma reserva encontrada.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = filtered.map((r) => `
+  tbody.innerHTML = pageRows.map((r) => `
     <tr>
       <td>${escapeHtml(r.public_code)}</td>
       <td>${formatDateBR(r.reservation_date)}</td>
@@ -190,7 +249,7 @@ function renderTable() {
       <td class="notes-cell">${r.customer_notes ? escapeHtml(r.customer_notes) : '<span class="text-soft">—</span>'}</td>
       <td>${r.party_size}</td>
       <td>${renderStatusCell(r)}</td>
-      <td>${escapeHtml(reservationOriginLabel(r))}</td>
+      <td>${escapeHtml(r.origin_label)}</td>
       <td>${formatDateTimeBR(r.created_at)}</td>
       <td><button class="btn btn--outline btn--sm" data-id="${r.id}" type="button">Ver</button></td>
     </tr>
@@ -720,7 +779,7 @@ async function submitNewReservation(evt) {
 // --- CSV ---
 
 function exportCSV() {
-  if (!allRows.length) {
+  if (!pageRows.length) {
     showToast('Nada para exportar.', 'danger');
     return;
   }
@@ -740,7 +799,7 @@ function exportCSV() {
     { key: 'chatgpt_campaign_id', label: 'ChatGPT campaign ID' },
     { key: 'created_at', label: 'Cadastrada em' },
   ];
-  const csv = toCSV(allRows, columns);
+  const csv = toCSV(pageRows, columns);
   downloadTextFile(`reservas_${todayISO()}.csv`, csv);
 }
 

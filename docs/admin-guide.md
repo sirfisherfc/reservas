@@ -37,6 +37,12 @@ Reservas nunca são apagadas fisicamente — apenas mudam de status. O históric
 - **Usuários** (admin) — cadastro e gestão de administradores/operadores.
 - **Réveillon** — venda das mesas numeradas da noite de 31/12: mapa com status, pagamentos, portaria, resumo financeiro e configurações do evento. Admin vê e faz tudo; operador vê só o mapa (status, nome, pessoas, observações) e a portaria, **sem valores**. Manual completo em [`reveillon.md`](reveillon.md).
 
+## Ordenação e páginas em Reservas
+
+A página abre em **Hoje**, ordenada por data e horário da reserva. **Todas** começa pelos cadastros mais recentes. Clique no cabeçalho de uma coluna para ordenar e clique de novo para inverter o sentido. A seta indica a ordem atual.
+
+**Anterior** e **Próxima** navegam pelos resultados de 50 em 50. O indicador **Página X de Y** leva em conta os filtros. Alterar a classificação ou um filtro volta para a primeira página.
+
 ## Configurações disponíveis
 
 Tudo em **Configurações > Parâmetros gerais** é editável sem mexer em código:
@@ -71,4 +77,4 @@ O réveillon tem módulo próprio (tabelas `rv_*`, página `reveillon.html`, pai
 
 ## Exportação CSV
 
-Botão "Exportar CSV" em Reservas (só admin) — exporta exatamente as linhas que estão carregadas na tela no momento (respeitando o filtro de período escolhido, mas não o filtro de texto/status, que são só visuais).
+O botão **Exportar CSV** em Reservas (só admin) exporta as linhas da página atual, com os filtros e a classificação escolhidos.

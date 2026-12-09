@@ -186,6 +186,15 @@ Ao criar uma tabela ou view, colocar no mesmo arquivo SQL os grants de cada pape
 
 **Duplicação do projeto:** `rls.sql` e `reveillon-rls.sql` concedem tabelas a `anon` e `authenticated`, mas ao `service_role` só `select` em `app_users`. No `portal`, a `event-quote` lê e altera a agenda com os grants das migrations `20260930000000` e `20260930010000` do repositório gestao. Num projeto novo, aplicar também essas migrations (ou grants equivalentes) antes de publicar as Edge Functions.
 
+## Lista administrativa de reservas
+
+A view `public.app_reservas_lista` fornece a origem exibida e o texto de busca
+ao painel. A consulta aplica os filtros e a ordenação antes de trazer as 50
+linhas da página e a contagem total. A view usa `security_invoker` e concede
+somente leitura a `authenticated`, com o RLS de `public.reservations`.
+Em um projeto novo, aplicar a migration `20261209202002_reservas_lista_paginada.sql`
+do repositório gestao antes de publicar o painel.
+
 ## Atendimento Instagram
 
 O atendimento Instagram tem schema privado próprio `instagram_support` e

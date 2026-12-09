@@ -15,7 +15,7 @@
       <div class="page-header">
         <h1>Reservas</h1>
         <div class="stack" style="flex-direction:row; gap:8px;">
-          <button id="export-csv-btn" class="btn btn--outline" type="button">Exportar CSV</button>
+          <button id="export-csv-btn" class="btn btn--outline" type="button" disabled>Exportar CSV</button>
           <button id="new-reservation-btn" class="btn btn--primary" type="button">+ Nova reserva</button>
         </div>
       </div>
@@ -40,30 +40,24 @@
           <option value="recusada">Recusada</option>
         </select>
         <input type="text" id="filter-search" placeholder="Buscar por nome, telefone ou código" />
-        <select id="sort-field" title="Ordenar por">
-          <option value="reservation_date-asc">Data da reserva (mais antiga primeiro)</option>
-          <option value="reservation_date-desc">Data da reserva (mais recente primeiro)</option>
-          <option value="created_at-desc">Data de cadastro (mais recentes primeiro)</option>
-          <option value="created_at-asc">Data de cadastro (mais antigas primeiro)</option>
-        </select>
       </div>
 
       <div id="reservations-alert"></div>
 
-      <div class="table-wrap">
+      <div class="table-wrap" id="reservations-table">
         <table>
-          <thead>
+          <thead id="reservations-head">
             <tr>
-              <th>Código</th>
-              <th>Data</th>
-              <th>Horário</th>
-              <th>Cliente</th>
-              <th>Telefone</th>
-              <th>Observação</th>
-              <th>Pessoas</th>
-              <th>Status</th>
-              <th>Origem</th>
-              <th>Cadastrada em</th>
+              <th scope="col"><button class="th-sort" data-sort="public_code" type="button">Código<span class="th-sort__arrow" aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button class="th-sort" data-sort="reservation_date" type="button">Data<span class="th-sort__arrow" aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button class="th-sort" data-sort="reservation_time" type="button">Horário<span class="th-sort__arrow" aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button class="th-sort" data-sort="customer_name_snapshot" type="button">Cliente<span class="th-sort__arrow" aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button class="th-sort" data-sort="customer_phone_snapshot" type="button">Telefone<span class="th-sort__arrow" aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button class="th-sort" data-sort="customer_notes" type="button">Observação<span class="th-sort__arrow" aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button class="th-sort" data-sort="party_size" type="button">Pessoas<span class="th-sort__arrow" aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button class="th-sort" data-sort="status" type="button">Status<span class="th-sort__arrow" aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button class="th-sort" data-sort="origin_label" type="button">Origem<span class="th-sort__arrow" aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button class="th-sort" data-sort="created_at" type="button">Cadastrada em<span class="th-sort__arrow" aria-hidden="true">↕</span></button></th>
               <th></th>
             </tr>
           </thead>
@@ -73,14 +67,17 @@
         </table>
       </div>
 
-      <div class="stack" style="align-items:center; margin-top:12px;">
-        <button id="load-more-btn" class="btn btn--outline hidden" type="button">Carregar mais</button>
-      </div>
+      <nav id="reservations-pagination" class="hidden" aria-label="Paginação das reservas"
+           style="display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:12px;">
+        <button id="previous-page-btn" class="btn btn--outline" type="button" disabled>Anterior</button>
+        <span id="reservations-page-label" role="status"></span>
+        <button id="next-page-btn" class="btn btn--outline" type="button" disabled>Próxima</button>
+      </nav>
     </main>
   </div>
 
   <div id="modal-mount"></div>
 
-  <script type="module" src="../assets/js/adminReservations.js"></script>
+  <script type="module" src="../assets/js/adminReservations.js?v=20261209"></script>
 </body>
 </html>

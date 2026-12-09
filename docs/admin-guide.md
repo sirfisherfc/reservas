@@ -76,6 +76,10 @@ confirmada cujo horário passou há pelo menos uma hora. A fila inclui reservas
 com data a partir de sete dias atrás e segue o horário de Fortaleza. O painel
 registra quem respondeu e só libera as telas quando a fila fica vazia.
 
+O card mostra uma reserva por vez. Use **O que aconteceu?** para acrescentar
+uma observação, se tiver contexto. O histórico exibe a observação junto com
+o desfecho, quem registrou e quando.
+
 Reservas confirmadas anteriores a esse período aparecem como **Sem registro
 de presença**. O status gravado permanece disponível para revisão quando a
 equipe consegue verificar o que ocorreu.

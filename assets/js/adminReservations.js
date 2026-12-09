@@ -1,6 +1,6 @@
 import { supabase } from './supabaseClient.js';
 import { requireStaff, mountLayout } from './adminGuard.js';
-import { isUnrecordedAttendance, requireAttendanceReview } from './adminAttendance.js';
+import { isUnrecordedAttendance, requireAttendanceReview } from './adminAttendance.js?v=20261209d';
 import { fetchAvailableSlots } from './availability.js';
 import {
   qs, qsa, todayISO, addDaysISO, formatDateBR, formatTimeBR, formatDateTimeBR,
@@ -551,7 +551,7 @@ function renderDetailModal(res, history, actorNames = new Map()) {
                 <strong>${statusLabel(h.new_status)}</strong>${h.old_status ? ` <span class="text-soft">(era ${statusLabel(h.old_status)})</span>` : ''}
                 <br>${actorLabel(h.changed_by_user_id, h.changed_by_type, actorNames)}
                 — ${formatDateTimeBR(h.created_at)}
-                ${h.note ? `<br><span class="text-soft">${escapeHtml(h.note)}</span>` : ''}
+                ${h.note ? `<br><span class="text-soft history-note">${escapeHtml(h.note)}</span>` : ''}
               </li>
             `).join('')}
             <li>

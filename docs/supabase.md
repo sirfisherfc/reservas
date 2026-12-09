@@ -207,6 +207,10 @@ as reservas ainda confirmadas com data a partir de sete dias atrás, uma hora
 após o horário marcado no fuso de Fortaleza. A função
 `fn_registrar_comparecimento_pendente` valida a elegibilidade na mesma view
 e usa a função de mudança de status existente para registrar a baixa.
+A migration `20261209205500_observacao_na_baixa_de_comparecimento.sql` permite
+enviar uma observação pelo parâmetro `p_note`. A rotina de mudança de status
+grava a observação no histórico da reserva. A assinatura anterior do RPC
+segue disponível para versões anteriores do painel.
 
 A migration `20261209204537_oculta_dados_reservas_antigas_operadores.sql`
 limita o acesso do operador a reservas, clientes e histórico de status pelo

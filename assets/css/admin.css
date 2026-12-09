@@ -766,28 +766,84 @@ button.cal-day.cal-day--muted {
   font-size: 0.72em;
 }
 
+.attendance-dialog {
+  width: min(32rem, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.attendance-dialog::backdrop {
+  background: rgba(20, 26, 26, 0.5);
+}
+
+.attendance-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .attendance-title {
   margin: 0;
-  font-size: 1.45rem;
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+.attendance-title:focus {
+  outline: none;
+}
+
+.attendance-exit {
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: var(--color-text-soft);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .attendance-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 0;
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
   border-top: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.attendance-row textarea {
+  display: block;
+  resize: vertical;
+}
+
+.attendance-row textarea::placeholder {
+  color: var(--color-text-soft);
+  opacity: 1;
 }
 
 .attendance-choices {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.attendance-choices .btn {
+  min-height: 44px;
+}
+
+.attendance-choices .btn:hover:not(:disabled) {
+  background: var(--color-bg);
 }
 
 #attendance-error:not(:empty) {
   color: var(--color-danger);
   margin-bottom: 12px;
+}
+
+.history-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

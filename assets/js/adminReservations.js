@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient.js';
 import { requireStaff, mountLayout } from './adminGuard.js';
+import { isUnrecordedAttendance, requireAttendanceReview } from './adminAttendance.js';
 import { fetchAvailableSlots } from './availability.js';
 import {
   qs, qsa, todayISO, addDaysISO, formatDateBR, formatTimeBR, formatDateTimeBR,
@@ -58,6 +59,7 @@ async function init() {
   appUser = await requireStaff({ adminOnly: false });
   if (!appUser) return;
   await mountLayout(appUser, 'reservas');
+  await requireAttendanceReview();
 
   if (appUser.role !== 'admin') {
     qs('#export-csv-btn').classList.add('hidden');
@@ -153,10 +155,10 @@ function updatePagination(loading, count = null) {
   qs('#previous-page-btn').disabled = loading || currentPage <= 1;
   qs('#next-page-btn').disabled = loading || currentPage >= totalPages;
   qs('#export-csv-btn').disabled = loading || pageRows.length === 0;
-  if (!loading) {
-    qs('#reservations-page-label').textContent = totalPages ? `Página ${currentPage} de ${totalPages}` : '';
-  }
   const total = count === null ? '' : `${count.toLocaleString('pt-BR')} ${count === 1 ? 'reserva encontrada' : 'reservas encontradas'}`;
+  if (!loading) {
+    qs('#reservations-page-label').textContent = totalPages ? `Página ${currentPage} de ${totalPages} · ${total}` : '';
+  }
   qs('#reservations-result-count').textContent = total;
 }
 
@@ -249,8 +251,8 @@ function renderTable() {
       <td>${escapeHtml(r.public_code)}</td>
       <td>${formatDateBR(r.reservation_date)}</td>
       <td>${formatTimeBR(r.reservation_time)}</td>
-      <td>${escapeHtml(r.customer_name_snapshot)}</td>
-      <td>${escapeHtml(r.customer_phone_snapshot)}</td>
+      <td>${escapeHtml(r.customer_name_snapshot ?? '—')}</td>
+      <td>${escapeHtml(r.customer_phone_snapshot ?? '—')}</td>
       <td class="notes-cell">${r.customer_notes ? escapeHtml(r.customer_notes) : '<span class="text-soft">—</span>'}</td>
       <td>${r.party_size}</td>
       <td>${renderStatusCell(r)}</td>
@@ -273,10 +275,13 @@ function renderStatusCell(r) {
   if (TERMINAL_STATUSES.includes(r.status) && !canEditAnyStatus()) {
     return `<span class="badge badge--${r.status}">${statusLabel(r.status)}</span>`;
   }
-  const options = [`<option value="${r.status}">${statusLabel(r.status)}</option>`]
+  const unrecorded = isUnrecordedAttendance(r);
+  const label = unrecorded ? 'Sem registro de presença' : statusLabel(r.status);
+  const tone = unrecorded ? '' : ` status-select--${r.status}`;
+  const options = [`<option value="${r.status}">${label}</option>`]
     .concat(statusTargetsFor(r.status).map((a) => `<option value="${a.status}">${a.label}</option>`))
     .join('');
-  return `<select class="status-select status-select--${r.status}" data-status-select data-id="${r.id}" data-current="${r.status}">${options}</select>`;
+  return `<select class="status-select${tone}" data-status-select data-id="${r.id}" data-current="${r.status}">${options}</select>`;
 }
 
 async function handleInlineStatusChange(select) {
@@ -351,6 +356,12 @@ function bindReservationDate(id) {
 // --- Detalhe / mudança de status / observação interna ---
 
 async function openDetailModal(id) {
+  const currentRow = pageRows.find((row) => row.id === id);
+  if (appUser.role === 'operator' && currentRow?.customer_name_snapshot === null) {
+    renderRedactedReservation(currentRow);
+    return;
+  }
+
   const { data: res, error } = await supabase
     .from('reservations')
     .select('*')
@@ -358,6 +369,17 @@ async function openDetailModal(id) {
     .single();
 
   if (error || !res) {
+    if (appUser.role === 'operator' && error?.code === 'PGRST116') {
+      const { data: summary } = await supabase
+        .from('app_reservas_lista')
+        .select('public_code, reservation_date, reservation_time, party_size, status, customer_name_snapshot, origin_label')
+        .eq('id', id)
+        .maybeSingle();
+      if (summary?.customer_name_snapshot === null) {
+        renderRedactedReservation(summary);
+        return;
+      }
+    }
     showToast('Não foi possível carregar a reserva.', 'danger');
     return;
   }
@@ -375,6 +397,27 @@ async function openDetailModal(id) {
   ]);
 
   renderDetailModal(res, history || [], actorNames);
+}
+
+function renderRedactedReservation(res) {
+  qs('#modal-mount').innerHTML = `
+    <div class="modal-backdrop" id="detail-backdrop">
+      <div class="modal">
+        <div class="modal__header">
+          <h2 style="margin:0;">${escapeHtml(res.public_code)}</h2>
+          <button class="modal__close" id="detail-close" type="button" aria-label="Fechar">&times;</button>
+        </div>
+        <p>${formatDateBR(res.reservation_date)} às ${formatTimeBR(res.reservation_time)} · ${res.party_size} pessoas</p>
+        <p>${isUnrecordedAttendance(res) ? 'Sem registro de presença' : statusLabel(res.status)} · ${escapeHtml(res.origin_label)}</p>
+        <p class="text-soft">Dados do cliente visíveis para administradores após sete dias.</p>
+      </div>
+    </div>
+  `;
+  qs('#detail-close').addEventListener('click', closeModal);
+  qs('#detail-backdrop').addEventListener('click', (event) => {
+    if (event.target.id === 'detail-backdrop') closeModal();
+  });
+  qs('#detail-close').focus();
 }
 
 // Resolve id -> nome dos usuarios que agiram na reserva. A policy
@@ -440,6 +483,9 @@ function renderDetailModal(res, history, actorNames = new Map()) {
   const mount = qs('#modal-mount');
   const isTerminal = TERMINAL_STATUSES.includes(res.status);
   const canChangeStatus = !isTerminal || canEditAnyStatus();
+  const unrecorded = isUnrecordedAttendance(res);
+  const badge = unrecorded ? 'badge' : `badge badge--${res.status}`;
+  const label = unrecorded ? 'Sem registro de presença' : statusLabel(res.status);
 
   mount.innerHTML = `
     <div class="modal-backdrop" id="detail-backdrop">
@@ -447,7 +493,7 @@ function renderDetailModal(res, history, actorNames = new Map()) {
         <div class="modal__header">
           <div>
             <h2 style="margin:0;">${escapeHtml(res.public_code)}</h2>
-            <span class="badge badge--${res.status}">${statusLabel(res.status)}</span>
+            <span class="${badge}">${label}</span>
           </div>
           <button class="modal__close" id="detail-close" type="button">&times;</button>
         </div>

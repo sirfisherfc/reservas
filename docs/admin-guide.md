@@ -41,7 +41,7 @@ Reservas nunca são apagadas fisicamente — apenas mudam de status. O históric
 
 A página abre em **Hoje**, ordenada por data e horário da reserva. **Todas** começa pelos cadastros mais recentes. Clique no cabeçalho de uma coluna para ordenar e clique de novo para inverter o sentido. A seta indica a ordem atual.
 
-**Anterior** e **Próxima** navegam pelos resultados de 20 em 20. O total junto à busca considera todos os resultados do filtro. Alterar a classificação ou um filtro volta para a primeira página.
+**Anterior** e **Próxima** navegam pelos resultados de 20 em 20. O total junto à busca e à paginação considera todos os resultados do filtro. Alterar a classificação ou um filtro volta para a primeira página.
 
 ## Configurações disponíveis
 
@@ -69,6 +69,20 @@ data por extenso e pede um ano de quatro dígitos na criação e na edição.
 Quando o **admin ou operador** cria uma reserva manual, os limites pensados para o público (mínimo/máximo de pessoas, corte de mesmo dia, antecedência) **não se aplicam** — pressupõe-se que um humano já conversou com o cliente (por telefone/WhatsApp) e está registrando algo já combinado, incluindo grupos grandes. Os limites físicos continuam valendo sempre para todo mundo: dia bloqueado, horário bloqueado, e o limite de pessoas/reservas por horário da grade.
 
 ## Status de uma reserva
+
+Ao abrir o **Dashboard** ou **Reservas**, administradores e operadores devem
+registrar **Compareceu** ou **Não compareceu** para cada reserva ainda
+confirmada dos sete dias anteriores. O painel registra quem respondeu e só
+libera as telas quando a fila fica vazia. O período segue a data de Fortaleza.
+
+Reservas confirmadas anteriores a esse período aparecem como **Sem registro
+de presença**. O status gravado permanece disponível para revisão quando a
+equipe consegue verificar o que ocorreu.
+
+Após sete dias da data da reserva, operadores veem código, data, horário,
+pessoas, status e origem. Nome, telefone, e-mail e observações ficam
+disponíveis a administradores. A busca do operador localiza reservas antigas
+pelo código.
 
 `confirmada` → (automático ao criar) · `cancelada_cliente` (via link público) · `cancelada_restaurante` · `compareceu` · `no_show` · `desistiu` · `recusada`.
 

@@ -765,3 +765,29 @@ button.cal-day.cal-day--muted {
 .th-sort__arrow {
   font-size: 0.72em;
 }
+
+.attendance-title {
+  margin: 0;
+  font-size: 1.45rem;
+}
+
+.attendance-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.attendance-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#attendance-error:not(:empty) {
+  color: var(--color-danger);
+  margin-bottom: 12px;
+}

@@ -6,12 +6,13 @@
   <title>Reservas — Painel Sir Fisher Praia</title>
   <meta name="robots" content="noindex" />
   <link rel="icon" type="image/png" href="https://www.sirfisher.com.br/assets/img/favicon.png" />
-  <link rel="stylesheet" href="../assets/css/admin.css" />
+  <link rel="stylesheet" href="../assets/css/admin.css?v=20261209c" />
 </head>
 <body>
   <div class="app-shell">
     <nav class="sidebar" id="sidebar"></nav>
-    <main class="main">
+    <section class="main" id="attendance-review" aria-label="Registrar comparecimento"></section>
+    <main class="main" id="attendance-protected" hidden>
       <div class="page-header">
         <h1>Reservas</h1>
         <div class="stack" style="flex-direction:row; gap:8px;">
@@ -79,6 +80,6 @@
 
   <div id="modal-mount"></div>
 
-  <script type="module" src="../assets/js/adminReservations.js?v=20261209b"></script>
+  <script type="module" src="../assets/js/adminReservations.js?v=20261209c"></script>
 </body>
 </html>

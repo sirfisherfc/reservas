@@ -191,7 +191,7 @@ Ao criar uma tabela ou view, colocar no mesmo arquivo SQL os grants de cada pape
 A view `public.app_reservas_lista` fornece a origem exibida e o texto de busca
 ao painel. A consulta aplica os filtros e a ordenação antes de trazer as 20
 linhas da página e a contagem total. A view usa `security_invoker` e concede
-somente leitura a `authenticated`, com o RLS de `public.reservations`.
+somente leitura a `authenticated`.
 Em um projeto novo, aplicar a migration `20261209202002_reservas_lista_paginada.sql`
 do repositório gestao antes de publicar o painel.
 
@@ -199,6 +199,17 @@ A migration `20261209202907_valida_data_reservas.sql` do gestao instala o
 trigger `trg_reservations_validate_date`. A criação e a alteração da data
 aceitam anos de 0001 a 9999. Alterações de outros campos continuam possíveis
 em reservas antigas que já tenham data fora desse intervalo.
+
+A migration `20261209204313_registrar_comparecimento_pendente.sql` do gestao
+cria a view `app_reservas_comparecimento_pendente` com o RLS de reservas.
+A função `fn_registrar_comparecimento_pendente` valida os sete dias
+anteriores no fuso de Fortaleza e registra a baixa somente se a reserva
+ainda estiver confirmada, usando a função de mudança de status existente.
+
+A migration `20261209204537_oculta_dados_reservas_antigas_operadores.sql`
+limita o acesso do operador a reservas, clientes e histórico de status pelo
+RLS. A lista pública usa a view privada `reservas_lista_painel` para mostrar
+o histórico à equipe ativa com dados do cliente mascarados após sete dias.
 
 ## Atendimento Instagram
 

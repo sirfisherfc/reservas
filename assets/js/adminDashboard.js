@@ -1,8 +1,9 @@
 import { supabase } from './supabaseClient.js';
 import { requireStaff, mountLayout } from './adminGuard.js';
+import { requireAttendanceReview } from './adminAttendance.js';
 import {
   qs, qsa, todayISO, addDaysISO, toISODate, formatDateBR, formatTimeBR,
-  statusLabel, reservationOriginLabel,
+  statusLabel,
 } from './utils.js';
 
 const WEEKDAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -14,6 +15,7 @@ async function init() {
   const appUser = await requireStaff({ adminOnly: false });
   if (!appUser) return;
   await mountLayout(appUser, 'dashboard');
+  await requireAttendanceReview();
 
   const today = todayISO();
 
@@ -45,7 +47,7 @@ async function init() {
 
   const from30 = addDaysISO(-30);
   const { data: rateRows } = await supabase
-    .from('reservations')
+    .from('app_reservas_lista')
     .select('status')
     .gte('reservation_date', from30)
     .lt('reservation_date', today)
@@ -106,8 +108,8 @@ async function loadOriginBreakdown() {
   const from = `${addDaysISO(-days)}T00:00:00`;
 
   const { data, error } = await supabase
-    .from('reservations')
-    .select('source, openai_oppref, utm_source, party_size, status')
+    .from('app_reservas_lista')
+    .select('origin_label, party_size, status')
     .gte('created_at', from);
 
   if (error) {
@@ -124,7 +126,7 @@ async function loadOriginBreakdown() {
 
   const byOrigin = new Map();
   for (const r of rows) {
-    const key = reservationOriginLabel(r);
+    const key = r.origin_label;
     const entry = byOrigin.get(key) || { reservas: 0, pessoas: 0 };
     entry.reservas += 1;
     entry.pessoas += r.party_size;
@@ -262,7 +264,7 @@ async function loadCalendarMonth() {
   gridEnd.setDate(gridEnd.getDate() + (6 - gridEnd.getDay()));
 
   const { data, error } = await supabase
-    .from('reservations')
+    .from('app_reservas_lista')
     .select('reservation_date, party_size, status')
     .gte('reservation_date', toISODate(gridStart))
     .lte('reservation_date', toISODate(gridEnd));

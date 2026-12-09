@@ -189,11 +189,16 @@ Ao criar uma tabela ou view, colocar no mesmo arquivo SQL os grants de cada pape
 ## Lista administrativa de reservas
 
 A view `public.app_reservas_lista` fornece a origem exibida e o texto de busca
-ao painel. A consulta aplica os filtros e a ordenação antes de trazer as 50
+ao painel. A consulta aplica os filtros e a ordenação antes de trazer as 20
 linhas da página e a contagem total. A view usa `security_invoker` e concede
 somente leitura a `authenticated`, com o RLS de `public.reservations`.
 Em um projeto novo, aplicar a migration `20261209202002_reservas_lista_paginada.sql`
 do repositório gestao antes de publicar o painel.
+
+A migration `20261209202907_valida_data_reservas.sql` do gestao instala o
+trigger `trg_reservations_validate_date`. A criação e a alteração da data
+aceitam anos de 0001 a 9999. Alterações de outros campos continuam possíveis
+em reservas antigas que já tenham data fora desse intervalo.
 
 ## Atendimento Instagram
 

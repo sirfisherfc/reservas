@@ -4,7 +4,7 @@ import { fetchAvailableSlots } from './availability.js';
 import {
   qs, qsa, todayISO, addDaysISO, formatDateBR, formatTimeBR, formatDateTimeBR,
   statusLabel, showToast, toCSV, downloadTextFile, setLoading, maskPhoneBR,
-  getQueryParam,
+  getQueryParam, formatDateLong,
 } from './utils.js';
 
 let appUser = null;
@@ -17,7 +17,10 @@ let nrDebounceTimer;
 // "digitar" e informa qualquer quantidade (reservas de varias mesas).
 const PARTY_SHORTCUTS = 20;
 const CUSTOM_TIME = '__custom';
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 20;
+const MIN_RESERVATION_DATE = '0001-01-01';
+const MAX_RESERVATION_DATE = '9999-12-31';
+const RESERVATION_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 let currentPage = 1;
 let totalPages = 0;
 let sortField = 'reservation_date';
@@ -76,7 +79,7 @@ async function init() {
 // e desmarcar os atalhos de período para a tela não parecer estar em "Hoje".
 function applyDateFromQuery() {
   const date = getQueryParam('date');
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+  if (!date || !RESERVATION_DATE_PATTERN.test(date)) return;
 
   qs('#filter-date').value = date;
   qsa('#range-chips .chip').forEach((chip) => chip.classList.remove('is-active'));
@@ -145,7 +148,7 @@ async function changePage(step) {
   }
 }
 
-function updatePagination(loading) {
+function updatePagination(loading, count = null) {
   qs('#reservations-pagination').classList.toggle('hidden', totalPages === 0);
   qs('#previous-page-btn').disabled = loading || currentPage <= 1;
   qs('#next-page-btn').disabled = loading || currentPage >= totalPages;
@@ -153,6 +156,8 @@ function updatePagination(loading) {
   if (!loading) {
     qs('#reservations-page-label').textContent = totalPages ? `Página ${currentPage} de ${totalPages}` : '';
   }
+  const total = count === null ? '' : `${count.toLocaleString('pt-BR')} ${count === 1 ? 'reserva encontrada' : 'reservas encontradas'}`;
+  qs('#reservations-result-count').textContent = total;
 }
 
 function getDateRange() {
@@ -228,7 +233,7 @@ async function loadReservations() {
   pageRows = data || [];
   totalPages = Math.ceil(count / PAGE_SIZE);
   renderTable();
-  updatePagination(false);
+  updatePagination(false, count);
   return true;
 }
 
@@ -308,6 +313,39 @@ function escapeAttr(value) {
 
 function closeModal() {
   qs('#modal-mount').innerHTML = '';
+}
+
+function reservationDateField(id, { value = '', min = MIN_RESERVATION_DATE } = {}) {
+  return `
+    <div class="form-field">
+      <label for="${id}">Data da reserva</label>
+      <input type="date" id="${id}" value="${escapeAttr(value)}" min="${min}" max="${MAX_RESERVATION_DATE}"
+             aria-describedby="${id}-hint" required />
+      <div class="hint" id="${id}-hint"></div>
+    </div>
+  `;
+}
+
+function updateReservationDate(input) {
+  input.setCustomValidity('');
+  const { value, validity } = input;
+  let error = '';
+  if (validity.badInput || (value && (!RESERVATION_DATE_PATTERN.test(value) || validity.rangeOverflow))) {
+    error = 'Informe uma data válida no formato DD/MM/AAAA, com quatro dígitos no ano.';
+  } else if (validity.rangeUnderflow) {
+    error = input.min === MIN_RESERVATION_DATE ? 'Informe um ano a partir de 0001.' : 'Escolha uma data a partir de hoje.';
+  }
+  input.setCustomValidity(error);
+  input.setAttribute('aria-invalid', String(Boolean(error)));
+  const date = error ? '' : value;
+  qs(`#${input.id}-hint`).textContent = error || (date ? formatDateLong(date) : 'Selecione no calendário ou digite DD/MM/AAAA.');
+  return date;
+}
+
+function bindReservationDate(id) {
+  const input = qs(`#${id}`);
+  input.addEventListener('input', () => updateReservationDate(input));
+  updateReservationDate(input);
 }
 
 // --- Detalhe / mudança de status / observação interna ---
@@ -420,7 +458,7 @@ function renderDetailModal(res, history, actorNames = new Map()) {
             <div class="form-field"><label for="edit-phone">Telefone</label><input type="tel" id="edit-phone" value="${escapeAttr(res.customer_phone_snapshot)}" maxlength="20" /></div>
             <div class="form-field"><label for="edit-email">E-mail</label><input type="email" id="edit-email" value="${escapeAttr(res.customer_email_snapshot || '')}" maxlength="160" /></div>
             <div class="form-field"><label for="edit-party">Pessoas</label>${partyFieldMarkup('edit-party', 'edit-party-other', res.party_size)}</div>
-            <div class="form-field"><label for="edit-date">Data</label><input type="date" id="edit-date" value="${res.reservation_date}" /></div>
+            ${reservationDateField('edit-date', { value: res.reservation_date })}
             <div class="form-field"><label for="edit-time">Horário</label><input type="time" id="edit-time" value="${res.reservation_time.slice(0, 5)}" step="1800" /></div>
           </div>
           <div class="form-field">
@@ -517,12 +555,16 @@ function renderDetailModal(res, history, actorNames = new Map()) {
   const saveEditBtn = qs('#save-edit-btn');
   if (saveEditBtn) {
     bindPartyField('edit-party', 'edit-party-other');
+    bindReservationDate('edit-date');
     saveEditBtn.addEventListener('click', () => saveReservationEdit(res.id));
   }
 }
 
 async function saveReservationEdit(id) {
   const btn = qs('#save-edit-btn');
+  const dateInput = qs('#edit-date');
+  const date = updateReservationDate(dateInput);
+  if (!dateInput.reportValidity()) return;
   const party = partyFieldValue('edit-party', 'edit-party-other');
   if (!party) {
     showToast('Informe a quantidade de pessoas.');
@@ -535,7 +577,7 @@ async function saveReservationEdit(id) {
     customer_phone_snapshot: qs('#edit-phone').value.trim(),
     customer_email_snapshot: qs('#edit-email').value.trim() || null,
     party_size: party,
-    reservation_date: qs('#edit-date').value,
+    reservation_date: date,
     reservation_time: qs('#edit-time').value,
     customer_notes: qs('#edit-customer-notes').value.trim() || null,
   }).eq('id', id);
@@ -647,10 +689,7 @@ function openNewReservationModal() {
               <label for="nr-party">Quantidade de pessoas</label>
               ${partyFieldMarkup('nr-party', 'nr-party-other')}
             </div>
-            <div class="form-field">
-              <label for="nr-date">Data</label>
-              <input type="date" id="nr-date" required />
-            </div>
+            ${reservationDateField('nr-date', { min: todayISO() })}
             <div class="form-field">
               <label for="nr-time">Horário</label>
               <select id="nr-time" required><option value="">Selecione a data primeiro</option></select>
@@ -682,7 +721,7 @@ function openNewReservationModal() {
   qs('#nr-phone').addEventListener('input', () => {
     qs('#nr-phone').value = maskPhoneBR(qs('#nr-phone').value);
   });
-  qs('#nr-date').min = todayISO();
+  bindReservationDate('nr-date');
   qs('#nr-date').addEventListener('change', loadTimeOptionsForNewReservation);
   qs('#nr-time').addEventListener('change', () => {
     const custom = qs('#nr-time').value === CUSTOM_TIME;
@@ -699,7 +738,10 @@ function openNewReservationModal() {
 // Admin ve toda a grade, inclusive horarios lotados (marcados), e pode
 // digitar um horario fora dela. O banco aceita; a confirmacao fica no submit.
 async function loadTimeOptionsForNewReservation() {
-  const date = qs('#nr-date').value;
+  clearTimeout(nrDebounceTimer);
+  const dateInput = qs('#nr-date');
+  if (!dateInput) return;
+  const date = updateReservationDate(dateInput);
   const party = partyFieldValue('nr-party', 'nr-party-other');
   const select = qs('#nr-time');
   qs('#nr-time-other').hidden = true;
@@ -710,6 +752,7 @@ async function loadTimeOptionsForNewReservation() {
   }
   select.innerHTML = '<option value="">Carregando…</option>';
   const { slots, error } = await fetchAvailableSlots(date, party);
+  if (!select.isConnected || dateInput.value !== date || partyFieldValue('nr-party', 'nr-party-other') !== party) return;
   if (error) {
     select.innerHTML = '<option value="">Erro ao carregar horários</option>';
     return;
@@ -727,6 +770,9 @@ async function loadTimeOptionsForNewReservation() {
 
 async function submitNewReservation(evt) {
   evt.preventDefault();
+  const dateInput = qs('#nr-date');
+  const date = updateReservationDate(dateInput);
+  if (!dateInput.reportValidity()) return;
   const btn = qs('#nr-submit-btn');
   const alertEl = qs('#new-res-alert');
   alertEl.innerHTML = '';
@@ -753,7 +799,7 @@ async function submitNewReservation(evt) {
     p_name: qs('#nr-name').value.trim(),
     p_email: qs('#nr-email').value.trim(),
     p_phone: qs('#nr-phone').value.trim(),
-    p_date: qs('#nr-date').value,
+    p_date: date,
     p_time: time,
     p_party_size: party,
     p_notes: qs('#nr-customer-notes').value.trim() || null,

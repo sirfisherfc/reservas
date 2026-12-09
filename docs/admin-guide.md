@@ -41,7 +41,7 @@ Reservas nunca são apagadas fisicamente — apenas mudam de status. O históric
 
 A página abre em **Hoje**, ordenada por data e horário da reserva. **Todas** começa pelos cadastros mais recentes. Clique no cabeçalho de uma coluna para ordenar e clique de novo para inverter o sentido. A seta indica a ordem atual.
 
-**Anterior** e **Próxima** navegam pelos resultados de 50 em 50. O indicador **Página X de Y** leva em conta os filtros. Alterar a classificação ou um filtro volta para a primeira página.
+**Anterior** e **Próxima** navegam pelos resultados de 20 em 20. O total junto à busca considera todos os resultados do filtro. Alterar a classificação ou um filtro volta para a primeira página.
 
 ## Configurações disponíveis
 
@@ -62,6 +62,9 @@ Tudo em **Configurações > Parâmetros gerais** é editável sem mexer em códi
 Cada reserva ocupa uma janela de tempo, não só o horário exato: **margem de segurança antes** + **duração da mesa depois**. Com os padrões (60 min / 120 min), uma reserva às 18h ocupa a casa das 17h às 20h — ou seja, reservas em horários vizinhos (17h30, 19h, 19h30...) competem pelo mesmo limite de pessoas/reservas configurado na grade para esses horários, porque as janelas se sobrepõem. Isso evita que o sistema aceite reservas demais em horários próximos, mesmo que cada um individualmente pareça ter vaga. Ajuste os dois valores em Configurações conforme a realidade da casa (mesas que giram mais rápido podem reduzir a duração, por exemplo).
 
 ### Regra importante sobre reservas manuais (painel)
+
+Selecione a data no calendário ou digite em **DD/MM/AAAA**. O painel mostra a
+data por extenso e pede um ano de quatro dígitos na criação e na edição.
 
 Quando o **admin ou operador** cria uma reserva manual, os limites pensados para o público (mínimo/máximo de pessoas, corte de mesmo dia, antecedência) **não se aplicam** — pressupõe-se que um humano já conversou com o cliente (por telefone/WhatsApp) e está registrando algo já combinado, incluindo grupos grandes. Os limites físicos continuam valendo sempre para todo mundo: dia bloqueado, horário bloqueado, e o limite de pessoas/reservas por horário da grade.
 

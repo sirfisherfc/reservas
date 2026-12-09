@@ -66,9 +66,11 @@ export function formatDateLong(isoDate, lang = 'pt') {
   if (!isoDate) return '';
   const [y, m, d] = isoDate.split('-').map(Number);
   try {
+    const date = new Date(0);
+    date.setUTCFullYear(y, m - 1, d);
     return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'pt-BR', {
       weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
-    }).format(new Date(Date.UTC(y, m - 1, d)));
+    }).format(date);
   } catch (e) {
     return formatDateBR(isoDate);
   }

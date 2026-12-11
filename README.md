@@ -1,6 +1,6 @@
 # Sir Fisher Praia — Portal de Reservas
 
-Site de reservas para o restaurante Sir Fisher Praia. HTML/CSS/JS puro (sem build step, sem framework), Supabase como backend, compatível com GitHub Pages.
+Site de reservas para o restaurante Sir Fisher Praia. HTML/CSS/JS puro (sem build step, sem framework), Supabase como backend e Cloudflare Pages para a publicação pública.
 
 - Reserva automática, com confirmação imediata (sem aprovação manual).
 - Cancelamento público via link seguro (token).
@@ -31,7 +31,7 @@ Chave, cobrança, tratamento de dados e teste real continuam pendentes.
 
 - [`docs/setup.md`](docs/setup.md) — instalação e configuração geral.
 - [`docs/supabase.md`](docs/supabase.md) — banco de dados, RLS, Google OAuth, primeiro admin.
-- [`docs/github-pages.md`](docs/github-pages.md) — publicação.
+- [`docs/cloudflare-pages.md`](docs/cloudflare-pages.md) — publicação e validação do portal.
 - [`docs/admin-guide.md`](docs/admin-guide.md) — manual do painel.
 - [`docs/supabase.md#vouchers-de-benefício`](docs/supabase.md#vouchers-de-benefício) — consulta e utilização dos vouchers emitidos pelos sócios.
 - [`docs/email.md`](docs/email.md) — e-mail de confirmação automático (Resend + Edge Function).

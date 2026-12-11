@@ -1,5 +1,8 @@
 # Publicando no GitHub Pages
 
+Este procedimento descreve a hospedagem anterior. Desde 11/12/2026, o domínio
+público é servido pelo [Cloudflare Pages](cloudflare-pages.md).
+
 O site é 100% estático (HTML/CSS/JS, sem build step), então publicar é direto.
 
 ## Passos

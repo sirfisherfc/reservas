@@ -7,9 +7,9 @@ import {
 import { LANG, t, friendlyError, applyTranslations } from './i18n.js?v=20261130a';
 import { WHATSAPP_NUMBER, RESTAURANT_NAME } from './config.js';
 import {
-  initOpenAIAdsPixel, measureReservationPageViewed, measureReservationConfirmed,
+  initAttribution, initOpenAIAdsPixel, measureReservationPageViewed, measureReservationConfirmed,
   measureReservationConfirmedGA4, measureReservationConfirmedMeta, reservationAttribution,
-} from './attribution.js?v=eec7b0648f';
+} from './attribution.js?v=20261216';
 import { createReservationFunnel, reservationFailure } from './reservation-funnel.js?v=20261022';
 
 const form = qs('#reservation-form');
@@ -73,6 +73,7 @@ async function init() {
     qs('#tz-note').classList.remove('hidden');
   }
   try {
+    initAttribution();
     initOpenAIAdsPixel();
     measureReservationPageViewed();
   } catch { /* Uma falha do pixel nao impede a montagem do formulario. */ }
@@ -304,8 +305,9 @@ async function handleSubmit(evt) {
 
   setLoading(submitBtn, true, t('confirming'));
 
-  let response;
+  let response, attribution;
   try {
+    attribution = await reservationAttribution();
     response = await supabase.rpc('fn_create_reservation', {
       p_name: name,
       p_email: email,
@@ -318,7 +320,7 @@ async function handleSubmit(evt) {
       p_accepted_policy: acceptPolicy,
       p_honeypot: honeypot || null,
       // lang define o idioma dos e-mails de confirmação e de lembrete.
-      p_attribution: { ...(await reservationAttribution()), lang: LANG },
+      p_attribution: { ...attribution, lang: LANG },
     });
   } catch {
     funnel.track('error', 'network_error');
@@ -343,8 +345,8 @@ async function handleSubmit(evt) {
 
   const result = Array.isArray(data) ? data[0] : data;
   // Uma falha em qualquer pixel nao pode esconder uma reserva ja criada.
+  try { measureReservationConfirmedGA4(result, attribution); } catch { /* tag */ }
   try { await measureReservationConfirmed(result, { email, phone, name }); } catch { /* pixel */ }
-  try { measureReservationConfirmedGA4(result); } catch { /* tag */ }
   try { measureReservationConfirmedMeta(result); } catch { /* pixel */ }
   showSuccess(result);
 }

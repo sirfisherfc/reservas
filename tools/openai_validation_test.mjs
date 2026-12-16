@@ -1,11 +1,4 @@
-const path = new URL('../supabase/functions/send-openai-ads-conversions/index.ts', import.meta.url);
-const helper = new URL('../supabase/functions/send-openai-ads-conversions/openai-event.ts', import.meta.url).href;
-const metaHelper = new URL('../supabase/functions/send-openai-ads-conversions/meta-event.ts', import.meta.url).href;
-const source = (await Deno.readTextFile(path))
-  .replace('import { createClient } from "https://esm.sh/@supabase/supabase-js@2";',
-    'const createClient = () => globalThis.__adsTest.client;')
-  .replace('"./openai-event.ts"', JSON.stringify(helper))
-  .replace('"./meta-event.ts"', JSON.stringify(metaHelper));
+import { importConversionWorker } from './conversion_worker_fixture.mjs';
 
 Deno.test('validacao autenticada envia somente validate_only sem reivindicar fila ou expor segredos', async () => {
   const original = { serve: Deno.serve, envGet: Deno.env.get, fetch: globalThis.fetch };
@@ -17,7 +10,7 @@ Deno.test('validacao autenticada envia somente validate_only sem reivindicar fil
       : key === 'SUPABASE_URL' ? 'https://example.invalid' : 'test-configuration';
     Deno.serve = (callback) => { handler = callback; };
     globalThis.fetch = async (url, options) => { calls.push(JSON.parse(options.body)); return new Response('{}', { status: 200 }); };
-    await import('data:application/typescript;base64,' + btoa(unescape(encodeURIComponent(source))));
+    await importConversionWorker('__adsTest');
     const unauthorized = await handler(new Request('https://example.invalid', { method: 'POST', body: '{"validate_only":true}' }));
     if (unauthorized.status !== 401 || calls.length) throw new Error('Diagnostic bypassed authentication');
     const response = await handler(new Request('https://example.invalid', { method: 'POST',

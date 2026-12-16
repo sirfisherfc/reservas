@@ -14,6 +14,8 @@ DEFINITIONS = {
     "form_kind": "Tipo de formulario",
     "reservation_stage": "Etapa da reserva",
     "reservation_reason": "Motivo do resultado da reserva",
+    "sf_booking_channel": "Canal registrado na reserva",
+    "sf_booking_campaign": "Campanha registrada na reserva",
 }
 
 

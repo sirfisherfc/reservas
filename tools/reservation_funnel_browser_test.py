@@ -73,8 +73,8 @@ def run():
                 else:
                     request.abort()
             context.route('**/*', route)
-            # A escolha de publicidade tem suite propria; o funil usa uma visita
-            # que recusou cookies Google, com SDKs externos bloqueados.
+            # A escolha de publicidade tem suíte própria. Simulamos aceite
+            # para testar os IDs de campanha, com SDKs externos bloqueados.
             context.add_init_script("document.cookie='sf_advertising_v2=granted.11111111-1111-4111-8111-111111111111.' + Math.floor(Date.now()/1000) + '; Path=/'")
             page = context.new_page()
             # Idioma e canônica dependem da URL, nunca do idioma salvo ou do
@@ -96,7 +96,8 @@ def run():
                         assert 'utm_source=instagram' in page.locator('[data-lang-switch]').get_attribute('href')
                         assert 'sf_cta=' in page.locator('[data-lang-switch]').get_attribute('href')
             print('URL_LANGUAGE_CANONICAL_AND_SWITCH_ATTRIBUTION_OK')
-            page.goto(base + '/?sf_cta=topo&utm_source=instagram&utm_medium=paid_social&utm_campaign=fixture-novembro&utm_content=ig_123&utm_id=111&ad_group_id=222&ad_id=333', wait_until='networkidle')
+            page.goto(base + '/?sf_cta=topo&utm_source=instagram&utm_medium=paid_social&utm_campaign=sf_criativos_jan27&utm_content=ig_123&utm_id=111&ad_group_id=222&ad_id=333', wait_until='networkidle')
+            assert page.evaluate("JSON.parse(localStorage.getItem('sf_attribution_v1')).campaign_id") == '111'
             page.wait_for_function("dataLayer.some(e => e[1] === 'reservation_form_view')")
             events = lambda: page.evaluate("dataLayer.filter(e => e[0] === 'event').map(e => [e[1],e[2]])")
             has_reason = lambda reason: page.wait_for_function(
@@ -148,8 +149,13 @@ def run():
             assert all(event[1]['cta_position']=='topo' for event in collected if event[0].startswith('reservation_'))
             assert not any('fixture@example.invalid' in str(event) or 'Fixture Guest' in str(event) for event in collected)
             attribution = page.evaluate("fixtureCalls.filter(c => c.name==='fn_create_reservation').at(-1).args.p_attribution")
-            assert attribution['utm_content'] == 'ig_123' and attribution['utm_campaign'] == 'fixture-novembro'
+            assert attribution['utm_content'] == 'ig_123' and attribution['utm_campaign'] == 'sf_criativos_jan27'
             assert attribution['campaign_id'] == '111' and attribution['ad_id'] == '333'
+            confirmed = collected[names.index('reservation_confirmed')][1]
+            assert confirmed['sf_booking_channel'] == 'meta_ads'
+            assert confirmed['sf_booking_campaign'] == attribution['utm_campaign']
+            assert not {'reservation_code', 'ad_id', 'campaign_id', 'utm_content'} & confirmed.keys()
+            print('GA4_BOOKING_DIMENSIONS_OK')
             print('CONTENT_AND_CAMPAIGN_REACH_RESERVATION_RPC_OK')
             print('MOBILE_FUNNEL_AND_ERROR_FLOWS_OK')
             print('STALE_AVAILABILITY_FAILURE_IGNORED_OK')

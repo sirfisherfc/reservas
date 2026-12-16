@@ -1,5 +1,6 @@
-import { reservationAttribution, captureAttribution, measureReservationConfirmed,
+import { reservationAttribution, captureAttribution, initAttribution, measureReservationConfirmed,
   measureReservationConfirmedGA4, measureReservationConfirmedMeta, metaScheduleEventId } from '../assets/js/attribution.js';
+import { bookingDimensions } from '../assets/js/booking-channel.js';
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -68,7 +69,7 @@ test('reserva prossegue quando a tag nunca responde', async () => {
 });
 
 test('nao aceita valores arbitrarios da tag', async () => {
-  environment('', { gtag(command, target, field, callback) { callback('invalid-value'); } });
+  environment('_ga=GA1.1.invalid.value', { gtag(command, target, field, callback) { callback('invalid-value'); } });
   const result = await reservationAttribution();
   assert(result.ga_client_id === null && result.ga_session_id === null, 'Aceitou identificador invalido');
 });
@@ -287,4 +288,95 @@ test('GA4 conta duas reservas diferentes e ignora repeticao da mesma confirmacao
   measureReservationConfirmedGA4({id:'unique-a',party_size:2});
   measureReservationConfirmedGA4({id:'unique-b',party_size:2});
   assert(calls.length===2,'Contou repeticao ou perdeu outra reserva');
+});
+
+test('clique Google autorizado informa canal sem entregar identificador de clique ao RPC', async () => {
+  for (const key of ['gclid', 'gbraid', 'wbraid']) {
+    campaignEnvironment({}, {}, '?' + key + '=fixture_ABC-123');
+    const result = await reservationAttribution();
+    assert(result.utm_source === 'google' && result.utm_medium === 'cpc' && !result.utm_campaign, 'Canal ou campanha incorreta');
+    assert(!JSON.stringify(result).includes('fixture_ABC'), 'Enviou o identificador de clique');
+    const stored = captureAttribution();
+    assert(!stored.utm_source && !stored.utm_medium && stored[key], 'Transformou inferência em UTM persistente');
+  }
+});
+
+test('UTMs explícitas e cliques ambíguos não recebem crédito Google automático', async () => {
+  for (const params of ['gclid={gclid}', 'gbraid=google&oppref=other', 'fbclid=meta&wbraid=google',
+    'gclid=google&utm_source=instagram&utm_medium=paid_social', 'gclid=google&utm_medium=organic']) {
+    campaignEnvironment({}, {}, '?' + params);
+    const result = await reservationAttribution();
+    assert(result.utm_source !== 'google' && result.utm_medium !== 'cpc', 'Inventou crédito Google');
+    if (params.includes('instagram')) assert(result.utm_source === 'instagram', 'Apagou a UTM');
+  }
+});
+
+test('origem externa sem UTM ou clique recusado não herda crédito pago, retorno direto conserva', async () => {
+  const paid = { utm_source: 'chatgpt', utm_medium: 'paid', oppref: 'old', captured_at: '2026-10-06T12:00:00Z' };
+  campaignEnvironment(paid);
+  assert((await reservationAttribution()).utm_source === 'chatgpt', 'Apagou a origem em retorno direto');
+  campaignEnvironment(paid);
+  document.referrer = 'https://example.invalid/search?q=private';
+  const external = await reservationAttribution();
+  assert(!external.utm_source && !external.oppref && external.referrer === 'https://example.invalid/search', 'Herdou crédito ou expôs busca');
+  campaignEnvironment(paid, paid, '?wbraid=private');
+  window.sfGoogleAds.getChoice = () => 'denied';
+  assert(!(await reservationAttribution()).utm_source, 'Clique recusado conservou crédito antigo');
+  assert(!decodeURIComponent(document.cookie).includes('private'), 'Persistiu o clique recusado');
+});
+
+test('carregamento assíncrono do aviso preserva clique do site até ler escolha, revogação limpa IDs', async () => {
+  const saved = { gbraid: 'click', utm_id: '123', campaign_id: '123', captured_at: '2026-10-06T12:00:00Z' };
+  campaignEnvironment({}, saved);
+  let notify;
+  delete window.sfGoogleAds;
+  window.addEventListener = (name, cb) => { if (name === 'sf-advertising-consent') notify = cb; };
+  initAttribution();
+  assert(!document.__cookieWrite, 'Apagou o cookie antes de conhecer a escolha');
+  window.sfGoogleAds = { getChoice: () => 'granted' };
+  notify();
+  assert((await reservationAttribution()).utm_source === 'google', 'Perdeu origem compartilhada no carregamento');
+  window.sfGoogleAds.getChoice = () => 'denied';
+  notify();
+  assert(!/gbraid|campaign_id|utm_id/.test(decodeURIComponent(document.cookie)), 'Revogação manteve IDs');
+  assert(!(await reservationAttribution()).utm_source, 'Reutilizou clique após revogação');
+});
+
+test('revogação durante a leitura do GA4 retira todos os IDs e mantém UTMs descritivas', async () => {
+  campaignEnvironment({}, {}, '?utm_source=instagram&utm_medium=paid_social&utm_campaign=sf_criativos_jan27'
+    + '&gclid=private&gbraid=private&wbraid=private&fbclid=private&oppref=private&utm_id=private&campaign_id=private'
+    + '&ad_id=private&ad_group_id=private');
+  captureAttribution();
+  window.gtag = (_cmd, _target, _field, done) => {
+    window.sfGoogleAds.getChoice = () => 'denied';
+    done(null);
+  };
+  const result = await reservationAttribution();
+  assert(!JSON.stringify(result).includes('private') && !decodeURIComponent(document.cookie).includes('private'), 'Enviou ou persistiu IDs');
+  assert(bookingDimensions(result).sf_booking_campaign === 'sf_criativos_jan27', 'Perdeu UTM descritiva');
+});
+
+test('as dimensões GA4 usam apenas canal e campanhas compatíveis com o plano', () => {
+  for (const [source, medium, campaign, channel] of [
+    ['google', 'cpc', 'sf_beira_mar_202612', 'google_ads'],
+    ['google', 'cpc', 'sf_frutos_mar_202701', 'google_ads'],
+    ['instagram', 'paid_social', 'sf_criativos_jan27', 'meta_ads'],
+    ['chatgpt', 'paid', 'sf_br_viagem', 'chatgpt_ads'],
+    ['chatgpt', 'paid', 'sf_ce_controle', 'chatgpt_ads'],
+  ]) {
+    const result = bookingDimensions({ utm_source: source, utm_medium: medium, utm_campaign: campaign });
+    assert(result.sf_booking_channel === channel && result.sf_booking_campaign === campaign, 'Não reconheceu ' + campaign);
+  }
+  for (const [source, medium, campaign, channel] of [
+    ['ig', 'social', 'sf_criativos_jan27', 'instagram'],
+    ['google_maps', 'organic', 'sf_beira_mar_202612', 'google_maps'],
+    ['google', 'cpc', 'sf_br_viagem', 'google_ads'],
+    ['google', 'cpc', 'sf_beira_mar_202613', 'google_ads'],
+    ['google', 'cpc', 'sf_cliente_fixture@example.invalid', 'google_ads'],
+    ['fixture@example.invalid', 'paid', 'sf_ce_controle', 'other'],
+    [null, null, 'sf_ce_controle', 'unknown'],
+  ]) {
+    const result = bookingDimensions({ utm_source: source, utm_medium: medium, utm_campaign: campaign });
+    assert(result.sf_booking_channel === channel && !result.sf_booking_campaign, 'Texto não aprovado ou crédito incorreto');
+  }
 });

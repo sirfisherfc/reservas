@@ -1,18 +1,20 @@
 import { OPENAI_ADS_PIXEL_ID } from './config.js';
 import { reservationFunnelContext } from './reservation-funnel.js?v=20261022';
+import { bookingDimensions } from './booking-channel.js?v=20261216';
 
 const STORAGE_KEY = 'sf_attribution_v1';
 const COOKIE_KEY = 'sf_attribution_v1';
 const ATTRIBUTION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
-const TRACKED_KEYS = [
-  'oppref', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
-  'utm_id', 'campaign_id', 'ad_group_id', 'ad_id', 'fbclid', 'gclid',
+const GOOGLE_CLICK_KEYS = ['gclid', 'gbraid', 'wbraid'];
+const validGoogleClick = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,255}$/.test(value);
+const ADVERTISING_KEYS = [
+  'oppref', 'fbclid', ...GOOGLE_CLICK_KEYS, 'utm_id', 'campaign_id', 'ad_group_id', 'ad_id',
 ];
+const TRACKED_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', ...ADVERTISING_KEYS];
 let capturedDocument = null;
 let advertisingListener = false;
 let measuredPage = false;
 const confirmedGa4Ids = new Set();
-const ADVERTISING_KEYS = ['oppref', 'fbclid', 'gclid', 'campaign_id', 'ad_group_id', 'ad_id'];
 function advertisingAllowed() {
   return Boolean(window.sfGoogleAds && window.sfGoogleAds.getChoice() === 'granted');
 }
@@ -93,7 +95,8 @@ function gaClientId() {
   const raw = readCookie('_ga');
   if (!raw) return null;
   const parts = raw.split('.');
-  return parts.length >= 4 ? parts.slice(-2).join('.') : null;
+  const id = parts.slice(-2).join('.');
+  return parts.length >= 4 && /^\d+\.\d+$/.test(id) ? id : null;
 }
 
 function gaSessionId() {
@@ -158,30 +161,32 @@ function hasExternalReferrer() {
 export function captureAttribution() {
   const params = new URLSearchParams(window.location.search);
   const incoming = {};
+  const allowed = advertisingAllowed();
   // O referrer continua igual durante o formulário. A segunda captura,
   // feita ao reservar, conserva o instante da chegada deste documento.
-  const externalArrival = capturedDocument !== document && hasExternalReferrer();
+  const firstCapture = capturedDocument !== document;
+  const externalArrival = firstCapture && hasExternalReferrer();
   capturedDocument = document;
 
   TRACKED_KEYS.forEach((key) => {
-    if (!advertisingAllowed() && ADVERTISING_KEYS.includes(key)) return;
+    if (!allowed && ADVERTISING_KEYS.includes(key)) return;
     const max = key === 'oppref' ? 1024 : 255;
     const value = limitedValue(params.get(key), max);
+    if (GOOGLE_CLICK_KEYS.includes(key) && !validGoogleClick(value)) return;
     if (value) incoming[key] = value;
   });
   // utm_id é o ID de campanha do GA4. O RPC já aceita campaign_id;
   // o campo explícito prevalece quando um link traz os dois valores.
-  if (advertisingAllowed() && incoming.utm_id && !incoming.campaign_id) incoming.campaign_id = incoming.utm_id;
+  if (incoming.utm_id && !incoming.campaign_id) incoming.campaign_id = incoming.utm_id;
 
   const stored = loadStoredAttribution();
-  if (!advertisingAllowed()) ADVERTISING_KEYS.forEach((key) => { delete stored[key]; });
+  if (!allowed) ADVERTISING_KEYS.forEach((key) => { delete stored[key]; });
+  for (const key of GOOGLE_CLICK_KEYS) if (!validGoogleClick(stored[key])) delete stored[key];
   if (stored.landing_url) stored.landing_url = safeUrl(stored.landing_url);
   if (stored.referrer) stored.referrer = safeUrl(stored.referrer);
-  if (stored.captured_at) persistAttribution(stored);
   if (stored.utm_source === 'site' && stored.utm_medium === 'organic') {
     // Remove apenas a campanha interna sintética; não inventa a origem perdida.
     for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) delete stored[key];
-    persistAttribution(stored);
   }
 
   // Chegada com campanha: sobrescreve, porque e a origem mais recente e mais
@@ -203,10 +208,10 @@ export function captureAttribution() {
     return attribution;
   }
 
-  // Sem campanha na URL: registra o primeiro toque, mas nunca por cima de uma
-  // atribuicao ja gravada. Uma volta direta ao site dias depois nao pode apagar
-  // o anuncio que trouxe a pessoa da primeira vez.
-  if (!stored.captured_at) {
+  // Uma nova referência externa, mesmo sem UTMs, encerra o toque anterior.
+  // O mesmo vale para um clique que a recusa impede de identificar.
+  const untrackedClick = firstCapture && ADVERTISING_KEYS.some((key) => params.has(key));
+  if (!stored.captured_at || externalArrival || untrackedClick) {
     const firstTouch = {
       landing_url: safeUrl(window.location.href),
       referrer: safeUrl(document.referrer),
@@ -216,17 +221,29 @@ export function captureAttribution() {
     return firstTouch;
   }
 
+  // Retorno direto ou navegação interna mantém a data original.
+  persistAttribution(stored);
   return stored;
 }
 
+export function initAttribution() {
+  // O aviso carrega de forma assíncrona. Espere a leitura da preferência
+  // compartilhada antes de limpar ou aceitar os identificadores de campanha.
+  if (window.sfGoogleAds) captureAttribution();
+  window.addEventListener('sf-advertising-consent', captureAttribution);
+}
+
 export async function reservationAttribution() {
-  const a = captureAttribution();
   const identifiers = await analyticsIdentifiers();
+  // A escolha pode ter mudado enquanto aguardávamos a tag.
+  const a = captureAttribution();
+  const googleClick = advertisingAllowed() && !a.utm_source && !a.utm_medium && !a.fbclid && !a.oppref
+    && GOOGLE_CLICK_KEYS.some((key) => a[key]);
   return {
     ...(window.sfGoogleAds?.snapshot?.() || { advertising_consent: false }),
     oppref: limitedValue(a.oppref, 1024),
-    utm_source: limitedValue(a.utm_source),
-    utm_medium: limitedValue(a.utm_medium),
+    utm_source: googleClick ? 'google' : limitedValue(a.utm_source),
+    utm_medium: googleClick ? 'cpc' : limitedValue(a.utm_medium),
     utm_campaign: limitedValue(a.utm_campaign),
     utm_content: limitedValue(a.utm_content),
     utm_term: limitedValue(a.utm_term),
@@ -310,7 +327,7 @@ export function initOpenAIAdsPixel() {
   if (!advertisingListener && window.addEventListener) {
     advertisingListener = true;
     window.addEventListener('sf-advertising-consent', () => {
-      captureAttribution(); initOpenAIAdsPixel(); measureReservationPageViewed();
+      initOpenAIAdsPixel(); measureReservationPageViewed();
     });
   }
   if (!advertisingAllowed() || !OPENAI_ADS_PIXEL_ID || window.oaiq) return;
@@ -344,16 +361,16 @@ export function measureReservationPageViewed() {
 
 // Espelha a reserva no GA4. O pixel da OpenAI continua sendo tratado em
 // measureReservationConfirmed(); uma reserva ainda nao e receita realizada.
-export function measureReservationConfirmedGA4(result) {
+export function measureReservationConfirmedGA4(result, attribution) {
   if (typeof window.gtag !== 'function' || !result) return;
   if (result.id && confirmedGa4Ids.has(result.id)) return;
 
   const partySize = Number(result.party_size) || 0;
   window.gtag('event', 'reservation_confirmed', {
     ...reservationFunnelContext(),
+    ...bookingDimensions(attribution),
     reservation_stage: 'confirmed',
     party_size: partySize,
-    reservation_code: result.public_code || null,
   });
   if (result.id) confirmedGa4Ids.add(result.id);
 }

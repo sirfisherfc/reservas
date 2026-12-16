@@ -13,6 +13,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildOpenAiEvent } from "./openai-event.ts";
 import { metaEventTimestamp, normalizeMetaPhone } from "./meta-event.ts";
+import { bookingDimensions } from "../../../assets/js/booking-channel.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -28,6 +29,7 @@ const META_CAPI_TOKEN = Deno.env.get("META_CAPI_TOKEN") ?? "";
 // comparecimento e marcado depois disso, e melhor mandar sem timestamp (o GA4
 // usa a hora da ingestao) do que perder o evento.
 const MP_MAX_AGE_MS = 72 * 60 * 60 * 1000;
+const MP_SESSION_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 const corsHeaders = {
@@ -171,6 +173,29 @@ async function processOpenAiQueue(): Promise<QueueResult> {
   return { configured: true, processed: rows.length, sent, failed };
 }
 
+// fn_enqueue_ga4_visit grava sf-ga4-vr-<UUID da reserva>. Só lemos a
+// origem das reservas do lote reivindicado, sem ampliar o retorno do RPC.
+async function visitDimensions(eventIds: string[]) {
+  const result = new Map<string, ReturnType<typeof bookingDimensions>>();
+  const ids = eventIds.flatMap((eventId) => {
+    const match = /^sf-ga4-vr-([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/.exec(eventId);
+    return match ? [match[1]] : [];
+  });
+  if (!ids.length) return result;
+  try {
+    const { data, error } = await admin.from("reservations")
+      .select("id,source,utm_source,utm_medium,utm_campaign").in("id", ids);
+    if (error) throw error;
+    for (const booking of data ?? []) {
+      result.set("sf-ga4-vr-" + booking.id, bookingDimensions(booking));
+    }
+  } catch {
+    // A indisponibilidade da origem não pode bloquear a fila ou expor dados.
+    console.warn("GA4: booking dimensions unavailable");
+  }
+  return result;
+}
+
 async function processGa4Queue(): Promise<QueueResult> {
   if (!GA4_MEASUREMENT_ID || !GA4_API_SECRET) return IDLE;
 
@@ -189,6 +214,7 @@ async function processGa4Queue(): Promise<QueueResult> {
   const endpoint = "https://www.google-analytics.com/mp/collect"
     + `?measurement_id=${encodeURIComponent(GA4_MEASUREMENT_ID)}`
     + `&api_secret=${encodeURIComponent(GA4_API_SECRET)}`;
+  const dimensions = await visitDimensions(rows.map((row) => row.event_id));
 
   const { sent, failed } = await drain(rows, async (row) => {
     if (!row.client_id) throw new Error("reservation has no ga_client_id");
@@ -199,19 +225,25 @@ async function processGa4Queue(): Promise<QueueResult> {
       // interacao, e ele nao aparece nos relatorios de conversao.
       engagement_time_msec: 1,
       party_size: guests,
+      ...(dimensions.get(row.event_id) ?? bookingDimensions()),
     };
-    // Amarra o comparecimento a mesma sessao que originou a reserva, para que a
-    // conversao seja creditada ao canal certo e nao a "direct".
-    if (row.session_id) params.session_id = row.session_id;
-
+    // A atribuição nativa à sessão depende também de ela ainda estar ativa
+    // na ocorrência. Nunca gere uma sessão para um comparecimento posterior.
     const timestampMs = Date.parse(row.occurred_at);
+    const sessionId = Number(row.session_id);
+    const startedAt = sessionId * 1000;
+    const now = Date.now();
+    if (Number.isSafeInteger(sessionId) && startedAt > now - MP_SESSION_WINDOW_MS
+      && startedAt <= timestampMs && timestampMs <= now) {
+      params.session_id = sessionId;
+    }
     const body: Record<string, unknown> = {
       client_id: row.client_id,
       non_personalized_ads: true,
       consent: { ad_user_data: "DENIED", ad_personalization: "DENIED" },
       events: [{ name: "visit_realized", params }],
     };
-    if (Number.isFinite(timestampMs) && timestampMs > Date.now() - MP_MAX_AGE_MS) {
+    if (timestampMs > now - MP_MAX_AGE_MS && timestampMs <= now) {
       body.timestamp_micros = timestampMs * 1000;
     }
 

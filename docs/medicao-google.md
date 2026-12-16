@@ -283,3 +283,42 @@ de publicidade do Measurement Protocol. O evento Meta `Schedule` mantém
 O navegador envia uma confirmação GA4 por ID de reserva. A contagem da
 propriedade e os limites de acesso ao Ads ficam registrados na revisão de
 03/11 em `gestao/docs/REVISAO_SEGURANCA_MEDICAO_SEO_2026-11-03.md`.
+
+## Origem da reserva no GA4 em 16/12/2026
+
+Para comparar confirmações e comparecimentos, filtre `reservation_confirmed`
+e `visit_realized` e agrupe pela dimensão de evento `sf_booking_channel`.
+Use `sf_booking_campaign` para detalhar campanhas reconhecidas. As duas
+dimensões foram cadastradas e relidas por `tools/registrar_funil_ga4.py`.
+Elas começam a valer para novos eventos e não corrigem o histórico.
+
+Os canais pagos são `google_ads`, `meta_ads` e `chatgpt_ads`. Separe
+`staff` (reserva administrativa), `unknown` (sem origem disponível) e
+`other` (origem fora das categorias conhecidas). A categoria indica a
+origem que o portal registrou na reserva. A plataforma pode atribuir outro
+crédito ao anúncio. Um comparecimento pode ocorrer dias após a confirmação.
+Para acompanhar a mesma turma de reservas, use os registros do portal.
+
+O formulário e a função `send-openai-ads-conversions` compartilham
+`assets/js/booking-channel.js`. Esse módulo aceita apenas famílias de
+campanha conhecidas de cada canal, com variação do mês. Novas famílias
+exigem revisão desse arquivo e publicação do portal e da função. Na fila
+de comparecimentos, a função consulta a origem das reservas do lote pelo
+identificador interno. O GA4 recebe categorias e nomes aprovados, sem
+código da reserva, texto livre ou identificadores de anúncio nesses parâmetros.
+
+O portal lê a preferência de publicidade antes da captura. A recusa preserva
+as UTMs descritivas e remove IDs de publicidade, inclusive `utm_id`. Com
+aceite, `campaign_id` prevalece sobre `utm_id`. Se faltarem origem e meio,
+um `gclid`, `gbraid` ou `wbraid` válido sem marcador de outro canal indica
+`google / cpc` no envio da reserva. O identificador Google fica fora do RPC.
+Uma nova referência externa sem UTMs encerra o toque anterior. O retorno
+direto preserva uma origem válida por até 90 dias a partir da captura.
+
+O [Google](https://developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events)
+limita a atribuição à sessão original aos envios feitos em até 24 horas do
+início da sessão e exige que o instante informado pertença a ela. O servidor
+omite sessões antigas ou incoerentes, mantém o `client_id` real e não cria
+sessões. O [validador](https://developers.google.com/analytics/devguides/collection/protocol/ga4/validating-events)
+aceitou exemplos sintéticos com e sem sessão. Ele verifica a estrutura,
+sem gravar eventos nos relatórios nem validar credenciais de produção.

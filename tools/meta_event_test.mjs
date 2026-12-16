@@ -1,4 +1,5 @@
 import { metaEventTimestamp, normalizeMetaPhone } from '../supabase/functions/send-openai-ads-conversions/meta-event.ts';
+import { importConversionWorker } from './conversion_worker_fixture.mjs';
 
 const NOW = Date.parse('2026-10-25T09:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -63,13 +64,7 @@ Deno.test('worker Meta preserva hash e ID sem receita estimada nem datas rejeita
       sent.push(JSON.parse(options.body).data[0]);
       return new Response('{"events_received":1}', { status: 200 });
     };
-    let source = await Deno.readTextFile(new URL('../supabase/functions/send-openai-ads-conversions/index.ts', import.meta.url));
-    source = source.replace('import { createClient } from "https://esm.sh/@supabase/supabase-js@2";',
-      'const createClient = () => globalThis.__metaTest.client;');
-    for (const helper of ['openai-event.ts', 'meta-event.ts']) {
-      source = source.replace('"./' + helper + '"', JSON.stringify(new URL('../supabase/functions/send-openai-ads-conversions/' + helper, import.meta.url).href));
-    }
-    await import('data:application/typescript;base64,' + btoa(unescape(encodeURIComponent(source))));
+    await importConversionWorker('__metaTest');
     const response = await handler(new Request('https://example.invalid', { method: 'POST',
       headers: { 'x-openai-ads-secret': 'fixture-trigger' }, body: '{}' }));
     const result = await response.json();

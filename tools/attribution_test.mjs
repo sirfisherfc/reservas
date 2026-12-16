@@ -198,6 +198,21 @@ test('cookie valido mantem origem e prazo quando storage esta bloqueado', () => 
   assert(document.__cookieWrite.includes('Max-Age=' + 80 * DAY / 1000 + ';'), 'Prazo mudou com storage bloqueado');
 });
 
+test('SecurityError na leitura e escrita de cookies não impede o RPC mesmo sem localStorage', async () => {
+  for (const blockedStorage of [false, true]) {
+    const stored = { utm_source: 'google_maps', captured_at: '2026-10-06T12:00:00Z' };
+    campaignEnvironment(stored, {}, blockedStorage ? '?utm_source=instagram&utm_medium=paid_social&fbclid=private' : '',
+      { blockedStorage });
+    window.sfGoogleAds.getChoice = () => 'denied';
+    const deny = () => { throw new DOMException('Cookies bloqueados', 'SecurityError'); };
+    Object.defineProperty(document, 'cookie', { get: deny, set: deny });
+    const result = await reservationAttribution();
+    assert(result.utm_source === (blockedStorage ? 'instagram' : 'google_maps'), 'Perdeu origem disponível');
+    assert(!result.ga_client_id && !result.ga_session_id && !JSON.stringify(result).includes('private'),
+      'Inventou identificadores ou perdeu a recusa');
+  }
+});
+
 test('campanha nova apos expirar recebe data atual sem herdar anuncio anterior', () => {
   const expired = { utm_source: 'chatgpt', oppref: 'old', ad_id: 'old-ad',
     captured_at: new Date(FIXTURE_NOW - 91 * DAY).toISOString() };

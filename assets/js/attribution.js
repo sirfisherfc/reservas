@@ -23,12 +23,13 @@ function safeUrl(value) {
 }
 
 function readCookie(name) {
-  const prefix = `${name}=`;
-  const entry = document.cookie.split('; ').find((item) => item.startsWith(prefix));
-  if (!entry) return null;
   try {
+    const prefix = `${name}=`;
+    const entry = document.cookie.split('; ').find((item) => item.startsWith(prefix));
+    if (!entry) return null;
     return decodeURIComponent(entry.slice(prefix.length));
   } catch {
+    // O próprio acesso a document.cookie pode gerar SecurityError.
     return null;
   }
 }
@@ -77,7 +78,11 @@ function persistAttribution(attribution) {
     : '';
   const capturedAt = Date.parse(attribution.captured_at);
   const remainingSeconds = Math.max(0, Math.floor((capturedAt + ATTRIBUTION_TTL_MS - Date.now()) / 1000));
-  document.cookie = `${COOKIE_KEY}=${encodeURIComponent(value)}; Max-Age=${remainingSeconds}; Path=/${domain}; SameSite=Lax${secure}`;
+  try {
+    document.cookie = `${COOKIE_KEY}=${encodeURIComponent(value)}; Max-Age=${remainingSeconds}; Path=/${domain}; SameSite=Lax${secure}`;
+  } catch {
+    // Sem cookies, ainda há a URL da reserva e, quando permitido, localStorage.
+  }
 }
 
 function limitedValue(value, max = 255) {

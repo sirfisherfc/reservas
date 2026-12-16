@@ -168,6 +168,16 @@ const dateLong = (d: Date) =>
 const addDays = (d: Date, days: number) =>
   new Date(d.getTime() + days * 86400000);
 
+function localIssueDate(value: unknown): Date {
+  const raw = String(value ?? "");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return parseDate(raw)!;
+  const timestamp = new Date(raw);
+  const date = Number.isNaN(timestamp.getTime()) ? new Date() : timestamp;
+  return parseDate(date.toLocaleDateString("sv-SE", {
+    timeZone: "America/Fortaleza",
+  }))!;
+}
+
 function clock(minutes: number): string {
   const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
@@ -252,7 +262,7 @@ export async function buildProposalPdf(
     Number(startText.slice(3, 5));
   const endMinutes = startMinutes + duration * 60;
   const eventDate = parseDate(request.event_date);
-  const issued = parseDate(request.proposal_generated_at) ?? new Date();
+  const issued = localIssueDate(request.proposal_generated_at);
   const validityDays = Number(terms.validityDays) || 5;
   const depositPercent = Number(terms.depositPercent ?? 20);
   const balanceDays = Number(terms.balanceDaysBefore ?? 7);
@@ -263,6 +273,12 @@ export async function buildProposalPdf(
   const balance = Math.round((total - deposit) * 100) / 100;
   const balanceDate = eventDate ? addDays(eventDate, -balanceDays) : null;
   const confirmDate = eventDate ? addDays(eventDate, -7) : null;
+  const balanceDeadlinePassed = balanceDate !== null && balanceDate < issued;
+  const confirmDeadlinePassed = confirmDate !== null && confirmDate < issued;
+  const confirmDeadline = confirmDate ? dateShort(confirmDate) : "7 dias antes";
+  const menuConfirmation = confirmDeadlinePassed
+    ? "ao confirmar o evento"
+    : `até ${confirmDeadline}`;
   const validUntil = addDays(issued, validityDays);
   const drinksIncluded = Object.keys(drinks).length > 0 &&
     beverageMode !== "individual";
@@ -777,17 +793,13 @@ export async function buildProposalPdf(
   );
   if (foodStyle === "petiscos_principal") {
     text(
-      `Clássicos da casa: informe até ${
-        confirmDate ? dateShort(confirmDate) : "7 dias antes"
-      } quantos convidados preferem Edimburger, Fisher Burger ou Fish & Chips.`,
+      `Clássicos da casa: informe ${menuConfirmation} quantos convidados preferem Edimburger, Fisher Burger ou Fish & Chips.`,
       { size: 8.5, font: sansBold, color: C.navy, gap: 6 },
     );
   }
   if (foodStyle === "refeicao") {
     text(
-      `Pratos principais: informe até ${
-        confirmDate ? dateShort(confirmDate) : "7 dias antes"
-      } as duas proteínas escolhidas.`,
+      `Pratos principais: informe ${menuConfirmation} as duas proteínas escolhidas.`,
       { size: 8.5, font: sansBold, color: C.navy, gap: 6 },
     );
   }
@@ -1020,7 +1032,9 @@ export async function buildProposalPdf(
     ],
     [
       "Saldo",
-      balanceDate
+      balanceDeadlinePassed
+        ? "Combine o prazo com a equipe antes de confirmar o evento"
+        : balanceDate
         ? `Até ${dateShort(balanceDate)} (${balanceDays} dias antes do evento)`
         : `Até ${balanceDays} dias antes do evento`,
       money(balance),
@@ -1196,8 +1210,10 @@ export async function buildProposalPdf(
         ],
     ],
     ["Convidados", [
-      `O valor considera ${guests} convidados. A lista final deve ser confirmada até ${
-        confirmDate ? dateShort(confirmDate) : "7 dias antes do evento"
+      `O valor considera ${guests} convidados. A lista final deve ser confirmada ${
+        confirmDeadlinePassed
+          ? "ao confirmar o evento"
+          : `até ${confirmDate ? confirmDeadline : "7 dias antes do evento"}`
       }.`,
       `Convidados além do contratado dependem de estrutura e equipe e são cobrados a ${
         money(perPerson)
@@ -1205,11 +1221,15 @@ export async function buildProposalPdf(
       "Se comparecerem menos convidados, o valor contratado se mantém: insumos e equipe são preparados com antecedência para o número informado.",
     ]],
     ["Pagamento", [
-      `A data fica reservada com o pagamento do sinal de ${depositPercent}%. O saldo vence ${
-        balanceDate
-          ? `em ${dateShort(balanceDate)}`
-          : `${balanceDays} dias antes do evento`
-      }.`,
+      `A data fica reservada com o pagamento do sinal de ${depositPercent}%. ${
+        balanceDeadlinePassed
+          ? "Combine o prazo do saldo com a equipe antes de confirmar o evento."
+          : `O saldo vence ${
+            balanceDate
+              ? `em ${dateShort(balanceDate)}`
+              : `${balanceDays} dias antes do evento`
+          }.`
+      }`,
       "O pagamento vale a partir da compensação na conta do Sir Fisher. Consumos extras, hora adicional e convidados excedentes são acertados ao final do evento.",
       "Valores em atraso têm multa de 2%, juros de 1% ao mês e correção pelo IGP-M. Sem o saldo no prazo, o serviço pode ser suspenso após aviso.",
     ]],
@@ -1282,15 +1302,19 @@ export async function buildProposalPdf(
     ],
     [
       "Detalhes finais",
-      `Até ${
-        confirmDate ? dateShort(confirmDate) : "7 dias antes"
+      `${
+        confirmDeadlinePassed
+          ? "Ao confirmar o evento"
+          : `Até ${confirmDeadline}`
       }: lista de convidados, escolhas do cardápio, restrições e fornecedores.`,
     ],
     [
       "Saldo",
-      `${money(balance)} até ${
-        balanceDate ? dateShort(balanceDate) : `${balanceDays} dias antes`
-      }.`,
+      balanceDeadlinePassed
+        ? `${money(balance)}. Combine o prazo com a equipe.`
+        : `${money(balance)} até ${
+          balanceDate ? dateShort(balanceDate) : `${balanceDays} dias antes`
+        }.`,
     ],
     ["O grande dia", "É só chegar e aproveitar. Nossa equipe cuida do resto."],
   ];

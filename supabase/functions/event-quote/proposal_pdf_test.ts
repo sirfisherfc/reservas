@@ -1,5 +1,14 @@
-import { assertEquals, assertGreater } from "jsr:@std/assert@1.0.19";
-import { PDFDocument } from "https://esm.sh/pdf-lib@1.17.1";
+import {
+  assertEquals,
+  assertGreater,
+  assertStringIncludes,
+} from "jsr:@std/assert@1.0.19";
+import {
+  decodePDFRawStream,
+  PDFArray,
+  PDFDocument,
+  PDFRawStream,
+} from "https://esm.sh/pdf-lib@1.17.1";
 import { buildProposalPdf } from "./proposal_pdf.ts";
 
 Deno.test("gera proposta PDF paginada com conteúdo comercial", async () => {
@@ -42,4 +51,74 @@ Deno.test("gera proposta PDF paginada com conteúdo comercial", async () => {
   assertGreater(bytes.length, 3000);
   const document = await PDFDocument.load(bytes);
   assertGreater(document.getPageCount(), 4);
+});
+
+async function proposalText(
+  foodStyle: string,
+  issuedAt: string,
+  balanceDaysBefore = 7,
+) {
+  const bytes = await buildProposalPdf({
+    public_code: "EV-TESTE",
+    event_date: "2026-12-21",
+    proposal_generated_at: issuedAt,
+    start_time: "18:30:00",
+    guests: 32,
+    public_snapshot: { total: 4224, pricePerPerson: 132 },
+    internal_snapshot: { foodStyle },
+    proposal_terms: { balanceDaysBefore },
+  }, { loadImage: () => Promise.resolve(null) });
+  const pdf = await PDFDocument.load(bytes);
+  const decoder = new TextDecoder("windows-1252");
+  const lines: string[] = [];
+  for (const page of pdf.getPages()) {
+    const streams = page.node.Contents() as PDFArray;
+    for (let i = 0; i < streams.size(); i++) {
+      const stream = streams.lookup(i, PDFRawStream);
+      const commands = decoder.decode(decodePDFRawStream(stream).decode());
+      for (const [, hex] of commands.matchAll(/<([\da-f]+)> Tj/gi)) {
+        lines.push(decoder.decode(
+          Uint8Array.from(hex.match(/../g)!, (byte) => parseInt(byte, 16)),
+        ));
+      }
+    }
+  }
+  return lines.join(" ").replace(/\s+/g, " ");
+}
+
+Deno.test("substitui todos os prazos vencidos no PDF de um evento próximo", async () => {
+  const text = await proposalText("petiscos_principal", "2026-12-16T14:30:00Z");
+  assertEquals(text.includes("14/12/2026"), false);
+  assertStringIncludes(
+    text,
+    "Clássicos da casa: informe ao confirmar o evento",
+  );
+  assertStringIncludes(
+    text,
+    "A lista final deve ser confirmada ao confirmar o evento.",
+  );
+  assertStringIncludes(
+    text,
+    "Combine o prazo do saldo com a equipe antes de confirmar o evento.",
+  );
+  assertStringIncludes(
+    text,
+    "Ao confirmar o evento: lista de convidados, escolhas",
+  );
+});
+
+Deno.test("aplica o prazo do saldo separadamente do prazo de escolha", async () => {
+  const text = await proposalText("refeicao", "2026-12-16T14:30:00Z", 2);
+  assertStringIncludes(
+    text,
+    "Pratos principais: informe ao confirmar o evento",
+  );
+  assertStringIncludes(text, "O saldo vence em 19/12/2026.");
+});
+
+Deno.test("preserva o prazo na data limite no horário de Fortaleza", async () => {
+  const text = await proposalText("petiscos_principal", "2026-12-15T01:30:00Z");
+  assertStringIncludes(text, "Emitida em 14/12/2026");
+  assertStringIncludes(text, "Clássicos da casa: informe até 14/12/2026");
+  assertStringIncludes(text, "O saldo vence em 14/12/2026.");
 });

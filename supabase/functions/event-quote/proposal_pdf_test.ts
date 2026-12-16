@@ -65,7 +65,10 @@ async function proposalText(
     start_time: "18:30:00",
     guests: 32,
     public_snapshot: { total: 4224, pricePerPerson: 132 },
-    internal_snapshot: { foodStyle },
+    internal_snapshot: {
+      foodStyle,
+      portions: foodStyle === "petiscos_principal" ? { lanche: 32 } : {},
+    },
     proposal_terms: { balanceDaysBefore },
   }, { loadImage: () => Promise.resolve(null) });
   const pdf = await PDFDocument.load(bytes);
@@ -86,13 +89,12 @@ async function proposalText(
   return lines.join(" ").replace(/\s+/g, " ");
 }
 
-Deno.test("substitui todos os prazos vencidos no PDF de um evento próximo", async () => {
+Deno.test("mantém os clássicos no cardápio sem pedir escolha antecipada", async () => {
   const text = await proposalText("petiscos_principal", "2026-12-16T14:30:00Z");
   assertEquals(text.includes("14/12/2026"), false);
-  assertStringIncludes(
-    text,
-    "Clássicos da casa: informe ao confirmar o evento",
-  );
+  assertStringIncludes(text, "Edimburger");
+  assertEquals(text.includes("quantos convidados preferem"), false);
+  assertEquals(text.includes("proteínas escolhidas"), false);
   assertStringIncludes(
     text,
     "A lista final deve ser confirmada ao confirmar o evento.",
@@ -103,22 +105,23 @@ Deno.test("substitui todos os prazos vencidos no PDF de um evento próximo", asy
   );
   assertStringIncludes(
     text,
-    "Ao confirmar o evento: lista de convidados, escolhas",
+    "Ao confirmar o evento: lista de convidados, restrições",
   );
 });
 
-Deno.test("aplica o prazo do saldo separadamente do prazo de escolha", async () => {
+Deno.test("pede a escolha de proteínas para almoço ou jantar", async () => {
   const text = await proposalText("refeicao", "2026-12-16T14:30:00Z", 2);
   assertStringIncludes(
     text,
-    "Pratos principais: informe ao confirmar o evento",
+    "Pratos principais: informe ao confirmar o evento a escolha de até duas proteínas.",
   );
+  assertStringIncludes(text, "lista de convidados, proteínas escolhidas");
   assertStringIncludes(text, "O saldo vence em 19/12/2026.");
 });
 
 Deno.test("preserva o prazo na data limite no horário de Fortaleza", async () => {
-  const text = await proposalText("petiscos_principal", "2026-12-15T01:30:00Z");
+  const text = await proposalText("refeicao", "2026-12-15T01:30:00Z");
   assertStringIncludes(text, "Emitida em 14/12/2026");
-  assertStringIncludes(text, "Clássicos da casa: informe até 14/12/2026");
+  assertStringIncludes(text, "Pratos principais: informe até 14/12/2026");
   assertStringIncludes(text, "O saldo vence em 14/12/2026.");
 });

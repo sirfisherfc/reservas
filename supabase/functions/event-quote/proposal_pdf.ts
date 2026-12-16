@@ -247,6 +247,7 @@ export async function buildProposalPdf(
   const portions = (internal.portions ?? {}) as Record<string, number>;
   const drinks = (internal.drinks ?? {}) as Record<string, number>;
   const foodStyle = String(internal.foodStyle ?? configuration.foodStyle ?? "");
+  const includesMeal = foodStyle === "refeicao";
   const beverageMode = String(
     internal.beverageMode ?? configuration.beverageMode ?? "",
   );
@@ -791,15 +792,9 @@ export async function buildProposalPdf(
     "Quantidades totais dimensionadas para o número de convidados desta proposta. Serviço volante: os garçons circulam oferecendo os itens à medida que saem da cozinha.",
     { size: 8, color: C.muted, gap: 6 },
   );
-  if (foodStyle === "petiscos_principal") {
+  if (includesMeal) {
     text(
-      `Clássicos da casa: informe ${menuConfirmation} quantos convidados preferem Edimburger, Fisher Burger ou Fish & Chips.`,
-      { size: 8.5, font: sansBold, color: C.navy, gap: 6 },
-    );
-  }
-  if (foodStyle === "refeicao") {
-    text(
-      `Pratos principais: informe ${menuConfirmation} as duas proteínas escolhidas.`,
+      `Pratos principais: informe ${menuConfirmation} a escolha de até duas proteínas.`,
       { size: 8.5, font: sansBold, color: C.navy, gap: 6 },
     );
   }
@@ -1306,7 +1301,9 @@ export async function buildProposalPdf(
         confirmDeadlinePassed
           ? "Ao confirmar o evento"
           : `Até ${confirmDeadline}`
-      }: lista de convidados, escolhas do cardápio, restrições e fornecedores.`,
+      }: lista de convidados${
+        includesMeal ? ", proteínas escolhidas" : ""
+      }, restrições e fornecedores.`,
     ],
     [
       "Saldo",

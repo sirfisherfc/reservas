@@ -106,7 +106,7 @@ Deno.test("mantém os clássicos no cardápio sem pedir escolha antecipada", asy
   );
   assertStringIncludes(
     text,
-    "Envie a lista de convidados ao confirmar o evento.",
+    "Ao confirmar o evento, envie a lista de convidados. Informe também as restrições e os fornecedores externos.",
   );
 });
 
@@ -152,4 +152,16 @@ Deno.test("limita a validade da proposta à data do evento", async () => {
   const text = await proposalText("refeicao", "2026-12-20T14:30:00Z");
   assertStringIncludes(text, "válida até 21/12/2026");
   assertStringIncludes(text, "Confirme esta proposta até 21/12/2026.");
+});
+
+Deno.test("deixa as condições da reserva junto ao aceite da proposta", async () => {
+  const text = await proposalText("petiscos_principal", "2026-12-16T14:30:00Z");
+  assertStringIncludes(
+    text,
+    "Li e aceito as condições da proposta EV-TESTE, versão 1. O Sir Fisher reserva a data após você assinar o contrato de prestação de serviços e pagar o sinal.",
+  );
+  assertStringIncludes(
+    text,
+    "Depois do aceite, formalizamos a contratação com a assinatura do contrato.",
+  );
 });

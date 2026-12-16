@@ -1254,7 +1254,7 @@ export async function buildProposalPdf(
       "É proibido levar fogos de artifício, outros artefatos pirotécnicos e materiais inflamáveis.",
     ]],
     ["Espaço e clima", [
-      "Recebemos o grupo ao ar livre, sob ombrelones. Se a chuva permitir que o evento continue com segurança, mantemos a data e o preço combinados.",
+      "Recebemos o grupo ao ar livre. A cobertura se limita aos ombrelones da casa. Se a chuva permitir que o evento continue com segurança, mantemos a data e o preço combinados.",
       "Se o clima impedir a realização segura do evento, a equipe tenta reagendar.",
       "Nossa equipe atende o grupo com exclusividade na área que você reservou. As áreas públicas e de circulação ficam abertas.",
     ]],
@@ -1304,31 +1304,31 @@ export async function buildProposalPdf(
   section("Próximos passos", "Confirme seu evento");
   const steps = [
     [
-      "Proposta",
+      "Aceite da proposta",
       `Confirme esta proposta até ${
         dateShort(validUntil)
       }. Depois disso, os valores podem mudar.`,
     ],
     [
       "Contrato e sinal",
-      `Enviamos o contrato. Assine e pague o sinal de ${
-        money(deposit)
-      } para reservar a data.`,
+      `Enviamos o contrato para você assinar. O sinal é de ${money(deposit)}.`,
     ],
     [
       "Detalhes finais",
-      `Envie a lista de convidados${
-        includesMeal ? " e a escolha das proteínas" : ""
-      } ${
+      `${
         confirmDeadlinePassed
-          ? "ao confirmar o evento"
-          : `até ${confirmDeadline}`
-      }. Avise sobre restrições e fornecedores.`,
+          ? "Ao confirmar o evento"
+          : `Até ${confirmDeadline}`
+      }, envie a lista de convidados${
+        includesMeal ? " e a escolha das proteínas" : ""
+      }. Informe também as restrições e os fornecedores externos.`,
     ],
     [
       "Saldo",
       balanceDeadlinePassed
-        ? `${money(balance)}. Combine o prazo com a equipe.`
+        ? `${
+          money(balance)
+        }. Combine o prazo com a equipe antes de confirmar o evento.`
         : `${money(balance)} até ${
           balanceDate ? dateShort(balanceDate) : `${balanceDays} dias antes`
         }.`,
@@ -1412,6 +1412,11 @@ export async function buildProposalPdf(
     }.`,
     { x: M + 20, width: CW - 40, size: 8.8, color: C.ink },
   );
+  y -= 9;
+  text(
+    "O Sir Fisher reserva a data após você assinar o contrato de prestação de serviços e pagar o sinal.",
+    { x: M + 20, width: CW - 40, size: 8.8, color: C.ink },
+  );
   y = acceptTop;
   const signY = y - 140 + 34;
   page.drawLine({
@@ -1442,7 +1447,7 @@ export async function buildProposalPdf(
   });
   y -= 140 + 20;
   text(
-    `O Sir Fisher envia o contrato de prestação de serviços para assinatura.${
+    `A proposta reúne as condições comerciais do evento. Depois do aceite, formalizamos a contratação com a assinatura do contrato.${
       verification
         ? ` Para verificar a proposta, confirme o código ${verification} com a equipe.`
         : ""

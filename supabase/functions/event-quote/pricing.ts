@@ -1038,3 +1038,63 @@ export function buildQuote(
   }) => safe);
   return { options: publicOptions, internal: options, requestRiskLevel };
 }
+
+type PackageQuantities = Pick<InternalOption, "portions" | "drinks">;
+
+function resizeQuantities(
+  recalculated: Record<string, number>,
+  original: Record<string, number>,
+  saved: Record<string, number>,
+  submitted: Record<string, number> = {},
+): Record<string, number> {
+  const quantities = { ...recalculated };
+  for (const [item, count] of Object.entries({ ...saved, ...submitted })) {
+    // O painel envia todos os campos. Um valor igual ao cálculo anterior
+    // só repete o preenchimento do formulário.
+    if (count !== saved[item] || count !== original[item]) {
+      quantities[item] = count;
+    }
+  }
+  return quantities;
+}
+
+export function resizeEventPackage(
+  optionId: string,
+  previous: QuoteInput,
+  next: QuoteInput,
+  saved: PackageQuantities,
+  submitted: Partial<PackageQuantities> = {},
+  previousOverrides?: PricingOverrides,
+  nextOverrides?: PricingOverrides,
+) {
+  const original = buildQuote(previous, {}, previousOverrides).internal.find(
+    (option) => option.id === optionId,
+  );
+  const recalculated = buildQuote(next, {}, nextOverrides).internal.find(
+    (option) => option.id === optionId,
+  );
+  if (!original || !recalculated) {
+    throw new Error("Opção do pacote original não encontrada para recalcular.");
+  }
+  return {
+    adults: recalculated.adults,
+    freelancerCount: recalculated.freelancerCount,
+    kitchenExtraCount: recalculated.kitchenExtraCount,
+    menuValueTotal: recalculated.menuValueTotal,
+    menuEquivalentTotal: recalculated.menuEquivalentTotal,
+    listPriceTotal: recalculated.listPriceTotal,
+    durationSurchargeTotal: recalculated.durationSurchargeTotal,
+    portions: resizeQuantities(
+      recalculated.portions,
+      original.portions,
+      saved.portions,
+      submitted.portions,
+    ),
+    drinks: resizeQuantities(
+      recalculated.drinks,
+      original.drinks,
+      saved.drinks,
+      submitted.drinks,
+    ),
+  };
+}

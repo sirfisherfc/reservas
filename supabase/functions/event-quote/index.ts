@@ -5,6 +5,7 @@ import {
   PRICING_VERSION,
   type PricingOverrides,
   type QuoteInput,
+  resizeEventPackage,
   validateInput,
 } from "./pricing.ts";
 import { buildProposalPdf } from "./proposal_pdf.ts";
@@ -827,6 +828,46 @@ async function adminAction(
       string,
       unknown
     >;
+    const previousQuantities = {
+      portions: cleanQuantities(previousInternal.portions),
+      drinks: cleanQuantities(previousInternal.drinks),
+    };
+    const submittedQuantities = {
+      portions: raw.portions == null
+        ? undefined
+        : cleanQuantities(raw.portions),
+      drinks: raw.drinks == null ? undefined : cleanQuantities(raw.drinks),
+    };
+    const previousCounts = {
+      ...configuration,
+      guests: current.guests,
+      children: current.children ?? 0,
+    };
+    let dimensions = {
+      adults: Math.max(0, configuration.guests - (configuration.children ?? 0)),
+      portions: submittedQuantities.portions ?? previousQuantities.portions,
+      drinks: submittedQuantities.drinks ?? previousQuantities.drinks,
+    };
+    if (
+      configuration.guests !== previousCounts.guests ||
+      configuration.children !== previousCounts.children
+    ) {
+      const [previousOverrides, nextOverrides] = await Promise.all([
+        pricingOverrides(previousCounts),
+        pricingOverrides(configuration),
+      ]);
+      const resized = resizeEventPackage(
+        current.selected_option_id ?? previousInternal.id,
+        previousCounts,
+        configuration,
+        previousQuantities,
+        submittedQuantities,
+        previousOverrides,
+        nextOverrides,
+      );
+      dimensions = resized;
+      publicSnapshot.menuValueTotal = resized.menuValueTotal;
+    }
     const alerts = cleanList(previousInternal.alerts ?? []);
     if (!alerts.includes("Proposta ajustada manualmente.")) {
       alerts.push("Proposta ajustada manualmente.");
@@ -834,13 +875,7 @@ async function adminAction(
     const internalSnapshot = {
       ...previousInternal,
       ...publicSnapshot,
-      adults: Math.max(0, configuration.guests - (configuration.children ?? 0)),
-      portions: raw.portions == null
-        ? previousInternal.portions
-        : cleanQuantities(raw.portions),
-      drinks: raw.drinks == null
-        ? previousInternal.drinks
-        : cleanQuantities(raw.drinks),
+      ...dimensions,
       alerts,
       manualAdjustment: true,
     };
@@ -867,8 +902,15 @@ async function adminAction(
     const { data: adjusted, error: adjustmentError } = await admin.from(
       "event_requests",
     )
-      .update(patch).eq("id", id).select("*").single();
+      .update(patch).eq("id", id).eq("updated_at", current.updated_at).select(
+        "*",
+      ).maybeSingle();
     if (adjustmentError) throw adjustmentError;
+    if (!adjusted) {
+      return json({
+        error: "O evento foi atualizado. Reabra a proposta antes de salvar.",
+      }, 409);
+    }
     await admin.from("event_request_audit").insert({
       request_id: id,
       action: "adjusted",

@@ -60,6 +60,7 @@ async function proposalText(
 ) {
   const bytes = await buildProposalPdf({
     public_code: "EV-TESTE",
+    customer_name: "Claudio Teste",
     event_date: "2026-12-21",
     proposal_generated_at: issuedAt,
     start_time: "18:30:00",
@@ -107,6 +108,16 @@ Deno.test("mantém os clássicos no cardápio sem pedir escolha antecipada", asy
     text,
     "Envie a lista de convidados ao confirmar o evento.",
   );
+});
+
+Deno.test("abre a página do evento com uma saudação pelo primeiro nome", async () => {
+  const text = await proposalText("petiscos_principal", "2026-12-16T14:30:00Z");
+  assertStringIncludes(text, "Sua experiência no Sir Fisher");
+  assertStringIncludes(
+    text,
+    "Olá, Claudio! Será um prazer receber seu grupo na Beira-Mar.",
+  );
+  assertEquals(text.includes("Olá, Claudio Teste!"), false);
 });
 
 Deno.test("pede a escolha de proteínas para almoço ou jantar", async () => {

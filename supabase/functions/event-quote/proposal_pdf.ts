@@ -666,7 +666,14 @@ export async function buildProposalPdf(
 
   // Página 2 — o evento e o cardápio
   newPage();
-  section("O seu evento", "Data e cardápio");
+  section("O seu evento", "Sua experiência no Sir Fisher");
+  const firstName = clientName.split(/\s+/, 1)[0];
+  text(
+    `${
+      firstName ? `Olá, ${firstName}!` : "Olá!"
+    } Será um prazer receber seu grupo na Beira-Mar. Nossa equipe cuida do serviço para você aproveitar o encontro com seus convidados.`,
+    { size: 10.5, font: serif, color: C.ink, leading: 15.5, gap: 12 },
+  );
 
   const cards = [
     ["DATA", eventDateText],

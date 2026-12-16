@@ -97,7 +97,7 @@ Deno.test("mantém os clássicos no cardápio sem pedir escolha antecipada", asy
   assertEquals(text.includes("proteínas escolhidas"), false);
   assertStringIncludes(
     text,
-    "A lista final deve ser confirmada ao confirmar o evento.",
+    "Envie a lista final ao confirmar o evento.",
   );
   assertStringIncludes(
     text,
@@ -124,4 +124,21 @@ Deno.test("preserva o prazo na data limite no horário de Fortaleza", async () =
   assertStringIncludes(text, "Emitida em 14/12/2026");
   assertStringIncludes(text, "Pratos principais: informe até 14/12/2026");
   assertStringIncludes(text, "O saldo vence em 14/12/2026.");
+});
+
+Deno.test("identifica o valor no Pix ou em espécie na capa e no quadro de pagamento", async () => {
+  const text = await proposalText("petiscos_principal", "2026-12-16T14:30:00Z");
+  assertStringIncludes(text, "R$ 4.224,00 No Pix ou em espécie");
+  assertStringIncludes(text, "TOTAL NO PIX OU EM ESPÉCIE R$ 4.224,00");
+  assertStringIncludes(text, "R$ 4.646,40 se tudo no cartão");
+  assertStringIncludes(
+    text,
+    "O pagamento em espécie é confirmado no recebimento.",
+  );
+});
+
+Deno.test("limita a validade da proposta à data do evento", async () => {
+  const text = await proposalText("refeicao", "2026-12-20T14:30:00Z");
+  assertStringIncludes(text, "válida até 21/12/2026");
+  assertStringIncludes(text, "Confirme esta proposta até 21/12/2026.");
 });

@@ -23,7 +23,7 @@ export interface PdfOptions {
 }
 
 const SITE_IMG = "https://www.sirfisher.com.br/assets/img/";
-// Faixa "O cenário do seu evento": grupo à mesa com a orla (Luisa Dörr).
+// Foto de ambiente de Luisa Dörr.
 const AMBIENTE = "amigos-orla-sir-fisher-960.jpg";
 const W = 595.28;
 const H = 841.89;
@@ -451,19 +451,9 @@ export async function buildProposalPdf(
   );
   tracked(
     cover,
-    "Um encontro à beira-mar,",
+    "Seu evento à beira-mar",
     M,
-    photoBottom + 64,
-    30,
-    serifItalic,
-    C.white,
-    0,
-  );
-  tracked(
-    cover,
-    "preparado para o seu grupo.",
-    M,
-    photoBottom + 30,
+    photoBottom + 44,
     30,
     serifItalic,
     C.white,
@@ -676,13 +666,7 @@ export async function buildProposalPdf(
 
   // Página 2 — o evento e o cardápio
   newPage();
-  section("O seu evento", "Sua experiência no Sir Fisher");
-  text(
-    `Olá, ${
-      safe(request.customer_name).split(" ")[0]
-    }! Preparamos esta proposta para receber o seu grupo com o clima do Sir Fisher: pé na areia da Beira-Mar, pôr do sol e uma cozinha que vai do fish & chips aos petiscos da casa. Nossa equipe cuida do serviço do começo ao fim, para você aproveitar com os seus convidados.`,
-    { size: 10.5, font: serif, color: C.ink, leading: 15.5, gap: 12 },
-  );
+  section("O seu evento", "Data e cardápio");
 
   const cards = [
     ["DATA", eventDateText],
@@ -728,7 +712,11 @@ export async function buildProposalPdf(
   y -= cardH * 2 + 8 + 22;
 
   subhead(safe(pub.name) || "Cardápio");
-  if (pub.description) text(safe(pub.description), { color: C.muted, gap: 2 });
+  const packageDescription = safe(pub.description).replace(
+    "Petiscos circulando na recepção e, depois, um clássico da casa por convidado: burger ou fish & chips.",
+    "Servimos petiscos na recepção. Depois, cada convidado escolhe um clássico da casa.",
+  );
+  if (packageDescription) text(packageDescription, { color: C.muted, gap: 2 });
   if (pub.summary) {
     text(safe(pub.summary), {
       font: serifItalic,
@@ -802,12 +790,12 @@ export async function buildProposalPdf(
     for (const food of pub.mainFoods as unknown[]) bullet(safe(food));
   }
   text(
-    "Quantidades totais dimensionadas para o número de convidados desta proposta. Serviço volante: os garçons circulam oferecendo os itens à medida que saem da cozinha.",
+    `As porções da lista atendem a ${guests} convidados. Os garçons circulam com os pratos à medida que saem da cozinha.`,
     { size: 8, color: C.muted, gap: 6 },
   );
   if (includesMeal) {
     text(
-      `Pratos principais: informe ${menuConfirmation} a escolha de até duas proteínas.`,
+      `Escolha até duas proteínas para os pratos principais e avise a equipe ${menuConfirmation}.`,
       { size: 8.5, font: sansBold, color: C.navy, gap: 6 },
     );
   }
@@ -817,7 +805,12 @@ export async function buildProposalPdf(
   const drinkLines = Object.entries(drinks).filter(() => drinksIncluded);
   const drinkPhotoW = drinksIncluded ? 150 : 0;
   const drinkWidth = CW - (drinkPhotoW ? drinkPhotoW + 20 : 0);
-  const beverageText = safe(pub.beverageDetail) || safe(pub.beverageLabel);
+  const beverageText = (
+    safe(pub.beverageDetail) || safe(pub.beverageLabel)
+  ).replace(
+    "Nenhuma bebida incluída. Cada convidado pede e paga o que consumir, em comanda individual.",
+    "Cada convidado pede e paga as próprias bebidas em comanda individual.",
+  );
   const blockH = drinksIncluded
     ? Math.max(
       110,
@@ -873,7 +866,7 @@ export async function buildProposalPdf(
   }
   if (drinksIncluded) {
     text(
-      "Servidas durante o horário do evento. Bebidas alcoólicas para pessoas com 18 anos ou mais.",
+      "Os garçons servem essas bebidas durante o evento. Bebidas alcoólicas estão disponíveis para pessoas com 18 anos ou mais.",
       { size: 7.8, width: drinkWidth, color: C.muted },
     );
   }
@@ -899,7 +892,7 @@ export async function buildProposalPdf(
       color: C.deep,
       opacity: 0.55,
     });
-    page.drawText("Pé na areia, brisa do mar e o pôr do sol da Beira-Mar.", {
+    page.drawText("Varanda do Sir Fisher", {
       x: M + 22,
       y: y - bandH + 36,
       size: 15,
@@ -908,7 +901,7 @@ export async function buildProposalPdf(
     });
     tracked(
       page,
-      "O CENÁRIO DO SEU EVENTO",
+      "BEIRA-MAR DE FORTALEZA",
       M + 22,
       y - bandH + 18,
       7,
@@ -916,7 +909,7 @@ export async function buildProposalPdf(
       C.goldSoft,
       2,
     );
-    const credito = "Foto: Luisa Dörr";
+    const credito = "Foto de Luisa Dörr";
     page.drawText(credito, {
       x: M + CW - 12 - sans.widthOfTextAtSize(credito, 6.5),
       y: y - bandH + 18,
@@ -1025,17 +1018,17 @@ export async function buildProposalPdf(
   const rows: Array<[string, string, string]> = [];
   if (saving) {
     rows.push([
-      "Condição de evento",
-      `Pedindo os mesmos itens${
-        duration > BASE_HOURS ? " e horas" : ""
-      } no cardápio: ${money(menuValue)}`,
-      `- ${money(saving)} (${savingPct}%)`,
+      "Total pelo cardápio",
+      duration > BASE_HOURS
+        ? "Mesmos itens e duração do evento"
+        : "Mesmos itens do pacote",
+      money(menuValue),
     ]);
   }
   rows.push(
     [
       `Sinal (${depositPercent}%)`,
-      "Na assinatura do contrato, para reservar a data",
+      "Pague ao assinar o contrato para reservar a data",
       money(deposit),
     ],
     [
@@ -1049,7 +1042,7 @@ export async function buildProposalPdf(
     ],
     [
       "Cartão de crédito",
-      `Acréscimo de ${cardPercent}% sobre o valor pago no cartão`,
+      `Acrescentamos ${cardPercent}% ao valor que você pagar no cartão`,
       `${money(total * (1 + cardPercent / 100))} se tudo no cartão`,
     ],
   );
@@ -1136,15 +1129,15 @@ export async function buildProposalPdf(
     color: C.ink,
   });
   page.drawText(
-    "Use os dados acima para o Pix. Mudanças nos dados bancários são confirmadas por escrito.",
+    "Use os dados acima para o Pix. Enviamos por escrito qualquer mudança nos dados bancários.",
     { x: M + 18, y: y - 79, size: 7.3, font: sans, color: C.muted },
   );
   y -= payH + 16;
 
   const half = (CW - 20) / 2;
   const incl = [
-    "Equipe de garçons dimensionada para o grupo",
-    "Preparo e reposição de todo o cardápio",
+    "Garçons para atender o grupo",
+    "Preparo e reposição dos itens do pacote",
     drinksIncluded
       ? "Bebidas nas quantidades desta proposta"
       : "Comandas individuais para as bebidas",
@@ -1169,7 +1162,7 @@ export async function buildProposalPdf(
   for (const item of incl) bullet(item, { width: half });
   const leftEnd = y;
   y = startY;
-  page.drawText("Não está incluído", {
+  page.drawText("Fora do pacote", {
     x: M + half + 20,
     y: y - 12,
     size: 12,
@@ -1192,7 +1185,9 @@ export async function buildProposalPdf(
 
   // Condições
   newPage();
-  section("Regras do evento", "Condições para um evento tranquilo");
+  section("Condições do evento", "Regras do evento");
+  const alcoholRule =
+    "Servimos bebidas alcoólicas a pessoas com 18 anos ou mais. A equipe pode recusar o pedido se houver sinais de embriaguez ou risco para outras pessoas.";
   const rules: Array<[string, string[]]> = [
     ["Horário e duração", [
       `O evento acontece ${
@@ -1200,21 +1195,21 @@ export async function buildProposalPdf(
       }, das ${clock(startMinutes)} às ${
         clock(endMinutes)
       }. Se a casa ainda estiver aberta, quem permanecer após o evento segue com atendimento regular.`,
-      `Se o grupo quiser estender o evento no dia, a hora adicional depende de disponibilidade e custa ${
+      `Se quiser estender o evento no dia, consulte a disponibilidade com a equipe. Cobramos ${
         Math.round(EXTRA_HOUR_RATE * 100)
-      }% do valor total por hora ou fração. A hora adicional não amplia as bebidas incluídas.`,
+      }% do total por hora extra ou fração e mantemos as quantidades de bebida do pacote.`,
     ]],
     [
       "Bebidas",
       drinksIncluded
         ? [
-          "As bebidas incluídas são servidas durante o horário do evento, nas quantidades desta proposta.",
-          "O que for pedido além disso é cobrado de cada convidado em comanda individual, e nunca lançado ao contratante sem autorização por escrito.",
-          "Bebidas alcoólicas são servidas a pessoas com 18 anos ou mais. A equipe pode recusar o serviço a quem apresentar sinais de embriaguez ou colocar pessoas em risco.",
+          "Servimos as bebidas durante o evento nas quantidades indicadas nesta proposta.",
+          "A equipe lança os pedidos extras na comanda de cada convidado. O contratante pode autorizar por escrito que a cobrança seja feita na sua conta.",
+          alcoholRule,
         ]
         : [
           "Cada convidado pede e paga as próprias bebidas em comanda individual.",
-          "Bebidas alcoólicas são servidas a pessoas com 18 anos ou mais. A equipe pode recusar o serviço a quem apresentar sinais de embriaguez ou colocar pessoas em risco.",
+          alcoholRule,
         ],
     ],
     ["Convidados", [
@@ -1223,13 +1218,13 @@ export async function buildProposalPdf(
           ? "ao confirmar o evento"
           : `até ${confirmDate ? confirmDeadline : "7 dias antes do evento"}`
       }.`,
-      `Convidados além do contratado dependem de estrutura e equipe e são cobrados a ${
+      `Consulte a equipe antes de incluir mais convidados. Se houver espaço e equipe, cobramos ${
         money(perPerson)
       } por pessoa (mais ${cardPercent}% no cartão).`,
-      "Se comparecerem menos convidados, o valor contratado se mantém: insumos e equipe são preparados com antecedência para o número informado.",
+      "Se comparecerem menos pessoas, cobramos o valor contratado. Compramos os ingredientes e escalamos a equipe para o número confirmado.",
     ]],
     ["Pagamento", [
-      `A data fica reservada após a assinatura do contrato e o pagamento do sinal de ${depositPercent}%. ${
+      `Reservamos a data quando você assina o contrato e paga o sinal de ${depositPercent}%. ${
         balanceDeadlinePassed
           ? "Combine o prazo do saldo com a equipe antes de confirmar o evento."
           : `O saldo vence ${
@@ -1238,33 +1233,33 @@ export async function buildProposalPdf(
               : `${balanceDays} dias antes do evento`
           }.`
       }`,
-      "O Pix é confirmado após o crédito na conta do Sir Fisher. O pagamento em espécie é confirmado no recebimento. Extras autorizados pelo contratante, horas adicionais e convidados excedentes são acertados ao final do evento.",
-      "Valores em atraso têm multa de 2%, juros de 1% ao mês e correção pelo IGP-M. Sem o saldo no prazo, o serviço pode ser suspenso após aviso.",
+      "Confirmamos o Pix quando o valor cai na conta e o pagamento em espécie quando recebemos o dinheiro.",
+      "No fim do evento, acertamos as horas extras e as cobranças pelos convidados adicionais. Incluímos os consumos extras que o contratante autorizou.",
+      "Em caso de atraso, cobramos multa de 2%, juros de 1% ao mês e correção pelo IGP-M. Podemos suspender o serviço após aviso se o saldo vencer sem pagamento.",
     ]],
     ["Serviço e cardápio", [
-      "O serviço é volante: os garçons circulam oferecendo os itens à medida que ficam prontos. Não é serviço à la carte nem atendimento individual por mesa.",
-      "Produtos fora da proposta são cobrados pelo cardápio vigente. Os alimentos e bebidas do evento são para consumo no local.",
+      "Os garçons oferecem os pratos do pacote em rodadas pelo salão. Para pedidos à parte, cobramos os preços do cardápio. Consuma os alimentos e as bebidas no restaurante.",
       "Avise com antecedência sobre alergias e restrições. Nossos pratos podem conter ou ter contato com glúten, lactose, crustáceos e outros alergênicos.",
     ]],
     ["Alterações, decoração e fornecedores", [
       "Peça com 7 dias de antecedência qualquer mudança no pacote contratado, no layout, na decoração, nos equipamentos ou nos fornecedores externos. A equipe precisa aprovar essas mudanças.",
-      "A entrada de alimentos, bebidas, caixas de som, músicos, estruturas ou fornecedores externos depende de autorização prévia e das normas municipais de horário, ruído e uso da área externa.",
-      "Fogos de artifício, artefatos pirotécnicos e materiais inflamáveis são proibidos.",
+      "Antes de trazer alimentos, bebidas, caixas de som ou outras estruturas, peça autorização à equipe. Faça o mesmo para músicos e fornecedores externos. Siga as regras municipais sobre horário, ruído e uso da área externa.",
+      "É proibido levar fogos de artifício, outros artefatos pirotécnicos e materiais inflamáveis.",
     ]],
     ["Espaço e clima", [
-      "O Sir Fisher é um espaço ao ar livre, com ombrelones e sem área interna ou cobertura completa. Chuva que não impeça o evento com segurança não dá direito a cancelamento ou abatimento.",
-      "Se o clima impedir o evento com segurança, a prioridade é reagendar. Não fornecemos tendas ou coberturas extras.",
-      "A exclusividade de atendimento vale para a área reservada. Áreas públicas e de circulação continuam de livre acesso.",
+      "Recebemos o grupo ao ar livre, sob ombrelones. Se a chuva permitir que o evento continue com segurança, mantemos a data e o preço combinados.",
+      "Se o clima impedir a realização segura do evento, a equipe tenta reagendar.",
+      "Nossa equipe atende o grupo com exclusividade na área que você reservou. As áreas públicas e de circulação ficam abertas.",
     ]],
     ["Cancelamento e reagendamento", [
-      "Nas contratações fora do estabelecimento, o direito de arrependimento segue o art. 49 do Código de Defesa do Consumidor.",
-      "Fora das hipóteses de devolução previstas em lei, o sinal é retido se o contratante cancelar. Nos 30 dias anteriores ao evento, a multa é de 50% do valor total, descontados os valores já pagos.",
+      "Se você contratou fora do estabelecimento, pode exercer o direito de arrependimento conforme o art. 49 do Código de Defesa do Consumidor.",
+      "Se o contratante cancelar, retemos o sinal, respeitadas as devoluções previstas em lei. Se cancelar nos 30 dias anteriores ao evento, cobramos multa de 50% do valor total e descontamos o que já foi pago.",
       "Nos 30 dias anteriores ao evento, o Sir Fisher só cancela por justa causa. Se cancelar sem justa causa nesse período, devolve integralmente os valores recebidos.",
-      "Em caso fortuito ou força maior, a prioridade é reagendar, conforme disponibilidade. Sem acordo, são apurados os valores pagos e os custos já assumidos e comprovados.",
+      "Em caso fortuito ou de força maior, a equipe tenta reagendar conforme a disponibilidade. Se as partes não acertarem uma nova data, conferem os valores pagos e os custos já assumidos e comprovados.",
     ]],
     ["Responsabilidades", [
-      "O contratante responde por danos causados por convidados e fornecedores contratados por ele, e deve avisar os convidados sobre estas regras.",
-      "Bolos, decoração e objetos próprios devem ser retirados ao final. Itens deixados no local podem ser descartados após aviso.",
+      "Avise seus convidados sobre as regras do evento. O contratante responde pelos danos causados por seus convidados e fornecedores.",
+      "Retire seus pertences ao final do evento, incluindo bolos e decoração. A equipe pode descartar itens deixados no local após avisar o contratante.",
       "O Sir Fisher não se responsabiliza por objetos pessoais esquecidos ou por veículos estacionados em vias públicas ou estacionamentos de terceiros.",
     ]],
   ];
@@ -1299,29 +1294,29 @@ export async function buildProposalPdf(
   if (y < top - 10) {
     y -= 6;
   }
-  section("Próximos passos", "Como confirmar o seu evento");
+  section("Próximos passos", "Confirme seu evento");
   const steps = [
     [
-      "Aceite",
+      "Proposta",
       `Confirme esta proposta até ${
         dateShort(validUntil)
       }. Depois disso, os valores podem mudar.`,
     ],
     [
       "Contrato e sinal",
-      `Enviamos o contrato. A data fica garantida com a assinatura e o sinal de ${
+      `Enviamos o contrato. Assine e pague o sinal de ${
         money(deposit)
-      }.`,
+      } para reservar a data.`,
     ],
     [
       "Detalhes finais",
-      `${
+      `Envie a lista de convidados${
+        includesMeal ? " e a escolha das proteínas" : ""
+      } ${
         confirmDeadlinePassed
-          ? "Ao confirmar o evento"
-          : `Até ${confirmDeadline}`
-      }: lista de convidados${
-        includesMeal ? ", proteínas escolhidas" : ""
-      }, restrições e fornecedores.`,
+          ? "ao confirmar o evento"
+          : `até ${confirmDeadline}`
+      }. Avise sobre restrições e fornecedores.`,
     ],
     [
       "Saldo",
@@ -1331,7 +1326,6 @@ export async function buildProposalPdf(
           balanceDate ? dateShort(balanceDate) : `${balanceDays} dias antes`
         }.`,
     ],
-    ["O grande dia", "É só chegar e aproveitar. Nossa equipe cuida do resto."],
   ];
   const stepW = CW / steps.length;
   const stepTop = y;
@@ -1406,9 +1400,9 @@ export async function buildProposalPdf(
   const acceptTop = y;
   y -= 34;
   text(
-    `Declaro que li e aceito esta proposta (${code}, versão ${version}${
+    `Li e aceito as condições da proposta ${code}, versão ${version}${
       verification ? `, código de verificação ${verification}` : ""
-    }) e as condições acima. A data só é garantida após a assinatura do contrato e o pagamento do sinal.`,
+    }.`,
     { x: M + 20, width: CW - 40, size: 8.8, color: C.ink },
   );
   y = acceptTop;
@@ -1441,9 +1435,9 @@ export async function buildProposalPdf(
   });
   y -= 140 + 20;
   text(
-    `Esta proposta resume as condições comerciais e não substitui o contrato de prestação de serviços, que será enviado para assinatura.${
+    `O Sir Fisher envia o contrato de prestação de serviços para assinatura.${
       verification
-        ? ` Autenticidade: confirme o código ${verification} com o Sir Fisher.`
+        ? ` Para verificar a proposta, confirme o código ${verification} com a equipe.`
         : ""
     }`,
     { size: 7.5, color: C.muted },

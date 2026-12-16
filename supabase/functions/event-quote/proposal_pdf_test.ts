@@ -94,7 +94,7 @@ Deno.test("mantém os clássicos no cardápio sem pedir escolha antecipada", asy
   assertEquals(text.includes("14/12/2026"), false);
   assertStringIncludes(text, "Edimburger");
   assertEquals(text.includes("quantos convidados preferem"), false);
-  assertEquals(text.includes("proteínas escolhidas"), false);
+  assertEquals(text.includes("escolha das proteínas"), false);
   assertStringIncludes(
     text,
     "Envie a lista final ao confirmar o evento.",
@@ -105,7 +105,7 @@ Deno.test("mantém os clássicos no cardápio sem pedir escolha antecipada", asy
   );
   assertStringIncludes(
     text,
-    "Ao confirmar o evento: lista de convidados, restrições",
+    "Envie a lista de convidados ao confirmar o evento.",
   );
 });
 
@@ -113,16 +113,16 @@ Deno.test("pede a escolha de proteínas para almoço ou jantar", async () => {
   const text = await proposalText("refeicao", "2026-12-16T14:30:00Z", 2);
   assertStringIncludes(
     text,
-    "Pratos principais: informe ao confirmar o evento a escolha de até duas proteínas.",
+    "Escolha até duas proteínas para os pratos principais e avise a equipe ao confirmar o evento.",
   );
-  assertStringIncludes(text, "lista de convidados, proteínas escolhidas");
+  assertStringIncludes(text, "lista de convidados e a escolha das proteínas");
   assertStringIncludes(text, "O saldo vence em 19/12/2026.");
 });
 
 Deno.test("preserva o prazo na data limite no horário de Fortaleza", async () => {
   const text = await proposalText("refeicao", "2026-12-15T01:30:00Z");
   assertStringIncludes(text, "Emitida em 14/12/2026");
-  assertStringIncludes(text, "Pratos principais: informe até 14/12/2026");
+  assertStringIncludes(text, "avise a equipe até 14/12/2026");
   assertStringIncludes(text, "O saldo vence em 14/12/2026.");
 });
 
@@ -133,7 +133,7 @@ Deno.test("identifica o valor no Pix ou em espécie na capa e no quadro de pagam
   assertStringIncludes(text, "R$ 4.646,40 se tudo no cartão");
   assertStringIncludes(
     text,
-    "O pagamento em espécie é confirmado no recebimento.",
+    "o pagamento em espécie quando recebemos o dinheiro.",
   );
 });
 

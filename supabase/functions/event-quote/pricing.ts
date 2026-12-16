@@ -313,7 +313,7 @@ export const ITEMS: Record<
   },
   dadinho_tapioca: {
     name: "Dadinho de tapioca",
-    detail: "Crocante por fora, macio por dentro, com molho especial.",
+    detail: "Com molho especial.",
     unitsPerPortion: 12,
     unit: "dadinhos",
   },
@@ -335,7 +335,7 @@ export const ITEMS: Record<
   lanche: {
     name: "Clássico da casa",
     detail:
-      "1 por convidado, à escolha: Edimburger (blend bovino de 120 g, bacon e cheddar), Fisher Burger (pescada amarela empanada) ou Fish & Chips (pescada no panko com batatas).",
+      "Cada convidado escolhe um Edimburger (blend bovino de 120 g, bacon e cheddar), um Fisher Burger (pescada amarela empanada) ou Fish & Chips (pescada no panko com batatas).",
     unit: "pratos individuais",
   },
   travessa_essencial: {

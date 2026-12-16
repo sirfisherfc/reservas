@@ -9,6 +9,7 @@ import {
   PDFDocument,
   PDFRawStream,
 } from "https://esm.sh/pdf-lib@1.17.1";
+import { proposalDownloadHeader } from "./proposal_download.ts";
 import { buildProposalPdf } from "./proposal_pdf.ts";
 
 Deno.test("gera proposta PDF paginada com conteúdo comercial", async () => {
@@ -163,5 +164,35 @@ Deno.test("deixa as condições da reserva junto ao aceite da proposta", async (
   assertStringIncludes(
     text,
     "Depois do aceite, formalizamos a contratação com a assinatura do contrato.",
+  );
+  assertStringIncludes(
+    text,
+    "5 Dia do evento Nossa equipe recebe seu grupo às 18h30.",
+  );
+});
+
+Deno.test("nome do download identifica cliente, proposta e versão", () => {
+  const header = proposalDownloadHeader("João D'Ávila", "EV-TESTE", 3);
+  assertStringIncludes(
+    header,
+    `filename="Proposta - Joao D'Avila - EV-TESTE - v3.pdf"`,
+  );
+  const encoded = header.split("filename*=UTF-8''")[1];
+  assertStringIncludes(encoded, "%27");
+  assertEquals(
+    decodeURIComponent(encoded),
+    "Proposta - João D'Ávila - EV-TESTE - v3.pdf",
+  );
+});
+
+Deno.test("remove separadores de caminho e caracteres de cabeçalho do nome", () => {
+  const header = proposalDownloadHeader('Ana/"Mota"\\Silva\r\n', "EV-TESTE", 1);
+  assertEquals(
+    decodeURIComponent(header.split("filename*=UTF-8''")[1]),
+    "Proposta - Ana Mota Silva - EV-TESTE - v1.pdf",
+  );
+  assertStringIncludes(
+    proposalDownloadHeader(null, "EV-TESTE", 1),
+    'filename="Proposta - EV-TESTE - v1.pdf"',
   );
 });

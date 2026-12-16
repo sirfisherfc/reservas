@@ -9,6 +9,7 @@ import {
   validateInput,
 } from "./pricing.ts";
 import { buildProposalPdf } from "./proposal_pdf.ts";
+import { proposalDownloadHeader } from "./proposal_download.ts";
 import { demandWeekday } from "./holidays.ts";
 import { slotsToBlock } from "./agenda.ts";
 
@@ -986,8 +987,12 @@ async function adminAction(
       headers: {
         ...corsHeaders,
         "Content-Type": "application/pdf",
-        "Content-Disposition":
-          `attachment; filename="proposta-${proposal.public_code}-v${nextVersion}.pdf"`,
+        "Content-Disposition": proposalDownloadHeader(
+          proposal.customer_name,
+          proposal.public_code,
+          nextVersion,
+        ),
+        "Access-Control-Expose-Headers": "Content-Disposition",
         "Cache-Control": "no-store",
       },
     });

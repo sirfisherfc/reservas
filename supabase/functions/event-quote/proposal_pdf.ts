@@ -1201,7 +1201,7 @@ export async function buildProposalPdf(
         eventDate ? `em ${dateShort(eventDate)}` : "na data combinada"
       }, das ${clock(startMinutes)} às ${
         clock(endMinutes)
-      }. Se a casa ainda estiver aberta, quem permanecer após o evento segue com atendimento regular.`,
+      }. Se a casa ainda estiver aberta, quem permanecer após o evento segue com atendimento regular por conta própria.`,
       `Se quiser estender o evento no dia, consulte a disponibilidade com a equipe. Cobramos ${
         Math.round(EXTRA_HOUR_RATE * 100)
       }% do total por hora extra ou fração e mantemos as quantidades de bebida do pacote.`,
@@ -1245,7 +1245,8 @@ export async function buildProposalPdf(
       "Em caso de atraso, cobramos multa de 2%, juros de 1% ao mês e correção pelo IGP-M. Podemos suspender o serviço após aviso se o saldo vencer sem pagamento.",
     ]],
     ["Serviço e cardápio", [
-      "Os garçons oferecem os pratos do pacote em rodadas pelo salão. Para pedidos à parte, cobramos os preços do cardápio. Consuma os alimentos e as bebidas no restaurante.",
+      "Os garçons servem os pratos do pacote em rodadas pelo salão. O pacote tem serviço volante, sem atendimento individual por mesa.",
+      "Pedidos à la carte ficam à parte, pelos preços do cardápio. Consuma os alimentos e as bebidas no restaurante.",
       "Avise com antecedência sobre alergias e restrições. Nossos pratos podem conter ou ter contato com glúten, lactose, crustáceos e outros alergênicos.",
     ]],
     ["Alterações, decoração e fornecedores", [
@@ -1265,7 +1266,7 @@ export async function buildProposalPdf(
       "Em caso fortuito ou de força maior, a equipe tenta reagendar conforme a disponibilidade. Se as partes não acertarem uma nova data, conferem os valores pagos e os custos já assumidos e comprovados.",
     ]],
     ["Responsabilidades", [
-      "Avise seus convidados sobre as regras do evento. O contratante responde pelos danos causados por seus convidados e fornecedores.",
+      "Avise seus convidados sobre as regras do evento. O contratante responde pelos danos causados por seus convidados e pelos fornecedores que contratou.",
       "Retire seus pertences ao final do evento, incluindo bolos e decoração. A equipe pode descartar itens deixados no local após avisar o contratante.",
       "O Sir Fisher não se responsabiliza por objetos pessoais esquecidos ou por veículos estacionados em vias públicas ou estacionamentos de terceiros.",
     ]],
@@ -1332,6 +1333,10 @@ export async function buildProposalPdf(
         : `${money(balance)} até ${
           balanceDate ? dateShort(balanceDate) : `${balanceDays} dias antes`
         }.`,
+    ],
+    [
+      "Dia do evento",
+      `Nossa equipe recebe seu grupo às ${clock(startMinutes)}.`,
     ],
   ];
   const stepW = CW / steps.length;

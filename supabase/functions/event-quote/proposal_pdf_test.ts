@@ -9,6 +9,7 @@ import {
   PDFDocument,
   PDFRawStream,
 } from "https://esm.sh/pdf-lib@1.17.1";
+import { BEVERAGE, type BeverageMode } from "./pricing.ts";
 import { proposalDownloadHeader } from "./proposal_download.ts";
 import { buildProposalPdf } from "./proposal_pdf.ts";
 
@@ -58,6 +59,11 @@ async function proposalText(
   foodStyle: string,
   issuedAt: string,
   balanceDaysBefore = 7,
+  beverage?: {
+    mode: BeverageMode;
+    quantities: Record<string, number>;
+    detail?: string;
+  },
 ) {
   const bytes = await buildProposalPdf({
     public_code: "EV-TESTE",
@@ -65,11 +71,19 @@ async function proposalText(
     event_date: "2026-12-21",
     proposal_generated_at: issuedAt,
     start_time: "18:30:00",
-    guests: 32,
-    public_snapshot: { total: 4224, pricePerPerson: 132 },
+    guests: beverage ? 29 : 32,
+    public_snapshot: {
+      total: 4224,
+      pricePerPerson: 132,
+      beverageLabel: beverage && BEVERAGE[beverage.mode].label,
+      beverageDetail: beverage &&
+        (beverage.detail ?? BEVERAGE[beverage.mode].detail),
+    },
     internal_snapshot: {
       foodStyle,
       portions: foodStyle === "petiscos_principal" ? { lanche: 32 } : {},
+      beverageMode: beverage?.mode,
+      drinks: beverage?.quantities,
     },
     proposal_terms: { balanceDaysBefore },
   }, { loadImage: () => Promise.resolve(null) });
@@ -129,6 +143,54 @@ Deno.test("pede a escolha de proteínas para almoço ou jantar", async () => {
   );
   assertStringIncludes(text, "lista de convidados e a escolha das proteínas");
   assertStringIncludes(text, "O saldo vence em 19/12/2026.");
+});
+
+Deno.test("mostra a cota de bebidas sem álcool sem transformar o estoque em cotas por tipo", async () => {
+  const text = await proposalText(
+    "petiscos_principal",
+    "2026-12-16T14:30:00Z",
+    7,
+    {
+      mode: "chope",
+      quantities: { agua: 12, suco: 9, chope: 87, refrigerante: 9 },
+    },
+  );
+  assertStringIncludes(text, "Chope + bebida sem álcool à escolha");
+  assertStringIncludes(
+    text,
+    "1 bebida sem álcool por convidado, à escolha na hora.",
+  );
+  assertStringIncludes(text, "Chope Brahma 300 ml 87 un.");
+  assertStringIncludes(
+    text,
+    "Água mineral (500 ml), refrigerante (350 ml) ou suco (330 ml) 29 no total",
+  );
+  assertEquals(text.includes("Água mineral 500 ml 12 un."), false);
+  assertEquals(text.includes("Suco (copo 330 ml) 9 un."), false);
+  assertEquals(text.includes("Refrigerante lata 350 ml 9 un."), false);
+});
+
+Deno.test("mostra duas bebidas à escolha no pacote sem álcool", async () => {
+  const text = await proposalText("petiscos", "2026-12-16T14:30:00Z", 7, {
+    mode: "sem_alcool",
+    quantities: { agua: 24, refrigerante: 24, suco: 12 },
+  });
+  assertStringIncludes(
+    text,
+    "Cada convidado escolhe 2 bebidas sem álcool na hora.",
+  );
+  assertStringIncludes(text, "ou suco (330 ml) 58 no total");
+});
+
+Deno.test("mantém a descrição e as quantidades de bebidas de um pacote personalizado", async () => {
+  const text = await proposalText("petiscos", "2026-12-16T14:30:00Z", 7, {
+    mode: "chope",
+    detail: "Inclui 29 águas minerais e 58 chopes.",
+    quantities: { agua: 29, chope: 58 },
+  });
+  assertStringIncludes(text, "Inclui 29 águas minerais e 58 chopes.");
+  assertStringIncludes(text, "Água mineral 500 ml 29 un.");
+  assertStringIncludes(text, "Chope Brahma 300 ml 58 un.");
 });
 
 Deno.test("preserva o prazo na data limite no horário de Fortaleza", async () => {

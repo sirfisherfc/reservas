@@ -12,7 +12,13 @@ import {
   setCharacterSpacing,
   StandardFonts,
 } from "https://esm.sh/pdf-lib@1.17.1";
-import { BASE_HOURS, EXTRA_HOUR_RATE, ITEMS } from "./pricing.ts";
+import {
+  BASE_HOURS,
+  BEVERAGE,
+  type BeverageMode,
+  EXTRA_HOUR_RATE,
+  ITEMS,
+} from "./pricing.ts";
 
 type Json = Record<string, unknown>;
 type Color = ReturnType<typeof rgb>;
@@ -809,15 +815,57 @@ export async function buildProposalPdf(
 
   // Bebidas
   y -= 8;
-  const drinkLines = Object.entries(drinks).filter(() => drinksIncluded);
-  const drinkPhotoW = drinksIncluded ? 150 : 0;
-  const drinkWidth = CW - (drinkPhotoW ? drinkPhotoW + 20 : 0);
-  const beverageText = (
-    safe(pub.beverageDetail) || safe(pub.beverageLabel)
-  ).replace(
+  const standardBeverage = Object.hasOwn(BEVERAGE, beverageMode)
+    ? BEVERAGE[beverageMode as BeverageMode]
+    : undefined;
+  const beverageDetail = safe(pub.beverageDetail);
+  const choiceRates = beverageDetail === standardBeverage?.detail
+    ? standardBeverage.perGuest
+    : {};
+  const choicesPerGuest = Object.values(choiceRates).reduce(
+    (total, rate) => total + rate,
+    0,
+  );
+  const showDrinkChoices = drinksIncluded && choicesPerGuest > 0;
+  const drinkLines: Array<readonly [label: string, quantity: string]> = Object
+    .entries(drinks)
+    .filter(([key]) => drinksIncluded && !Object.hasOwn(choiceRates, key))
+    .map(([key, quantity]) =>
+      [
+        DRINKS[key] ?? key.replaceAll("_", " "),
+        `${Number(quantity)} un.`,
+      ] as const
+    );
+  let beverageLabel = safe(pub.beverageLabel);
+  let beverageText = (beverageDetail || beverageLabel).replace(
     "Nenhuma bebida incluída. Cada convidado pede e paga o que consumir, em comanda individual.",
     "Cada convidado pede e paga as próprias bebidas em comanda individual.",
   );
+  if (showDrinkChoices) {
+    // As quantidades por tipo são arredondadas para planejar o estoque.
+    // O total do cliente vem da cota por convidado antes desse arredondamento.
+    drinkLines.push([
+      "Água mineral (500 ml), refrigerante (350 ml) ou suco (330 ml)",
+      `${Math.round(guests * choicesPerGuest)} no total`,
+    ]);
+    if (beverageLabel === standardBeverage?.label) {
+      beverageLabel = beverageMode === "sem_alcool"
+        ? "Bebidas sem álcool à escolha"
+        : beverageLabel.replace(
+          "água, refrigerante e suco",
+          "bebida sem álcool à escolha",
+        );
+    }
+    beverageText = beverageText.replace(
+      "2 bebidas por convidado entre água mineral, refrigerante lata e suco.",
+      "Cada convidado escolhe 2 bebidas sem álcool na hora.",
+    ).replace(
+      "1 água, refrigerante ou suco por convidado.",
+      "1 bebida sem álcool por convidado, à escolha na hora.",
+    );
+  }
+  const drinkPhotoW = drinksIncluded ? 150 : 0;
+  const drinkWidth = CW - (drinkPhotoW ? drinkPhotoW + 20 : 0);
   const blockH = drinksIncluded
     ? Math.max(
       110,
@@ -838,7 +886,7 @@ export async function buildProposalPdf(
       blockH,
     );
   }
-  page.drawText(safe(pub.beverageLabel), {
+  page.drawText(beverageLabel, {
     x: M,
     y: y - 12,
     size: 11.5,
@@ -847,15 +895,14 @@ export async function buildProposalPdf(
   });
   y -= 20;
   text(beverageText, { width: drinkWidth, color: C.ink, gap: 6 });
-  for (const [key, qty] of drinkLines) {
-    page.drawText(safe(DRINKS[key] ?? key.replaceAll("_", " ")), {
+  for (const [label, qtyText] of drinkLines) {
+    page.drawText(safe(label), {
       x: M,
       y: y - 9,
       size: 9,
       font: sans,
       color: C.ink,
     });
-    const qtyText = `${Number(qty)} un.`;
     page.drawText(qtyText, {
       x: M + drinkWidth - sansBold.widthOfTextAtSize(qtyText, 9),
       y: y - 9,

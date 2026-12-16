@@ -55,6 +55,10 @@ Cada nível custa pelo menos R$ 7 a mais por pessoa que o anterior (há teste au
 
 Crianças contam só nas bebidas sem álcool. Open bar, fichas, crédito e "pacote selecionado" saíram do site; se um cliente pedir, a equipe ajusta a proposta manualmente no painel.
 
+Nos pacotes padrão, cada convidado escolhe água, refrigerante ou suco
+dentro da sua cota. O PDF mostra um total para as três opções somadas.
+A divisão por tipo no painel serve para planejar o estoque.
+
 ### Duração
 
 Todos os pacotes incluem **3 horas**. Cada hora a mais acrescenta **10% do valor de cardápio** (a mesma regra de hora extra do contrato). A hora a mais não aumenta as bebidas incluídas.

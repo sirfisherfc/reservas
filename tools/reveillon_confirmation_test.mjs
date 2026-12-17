@@ -1,5 +1,5 @@
 import { canDownloadConfirmation, loadReveillonConfirmation } from '../assets/js/reveillonConfirmation.js';
-import { confirmationData, buildReveillonConfirmationPdf } from '../assets/js/reveillonConfirmationPdf.js';
+import { confirmationData, confirmationTitle, buildReveillonConfirmationPdf } from '../assets/js/reveillonConfirmationPdf.js';
 import { PDFDocument } from '../assets/vendor/pdf-lib-1.17.1/pdf-lib.esm.min.js';
 import { booking, paidPix, event, terms } from './reveillon_confirmation_fixture.mjs';
 
@@ -11,6 +11,14 @@ function throws(fn) {
   try { fn(); } catch { caught = true; }
   assert(caught, 'Entrada inválida aceita');
 }
+
+Deno.test('nome do PDF preserva acentos e o código sem aceitar separadores de caminho', () => {
+  const title = (name) => confirmationTitle({ ...booking, customer_name: name }, event);
+  assert(title("  Joa\u0303o   D'Ávila-Sá ") === "Réveillon 2027 - João D'Ávila-Sá - RV-EXEMPLO");
+  assert(title('Ana/"Mota"\\Silva\r\n') === 'Réveillon 2027 - Ana Mota Silva - RV-EXEMPLO');
+  assert(title('/\\:*?"<>|') === 'Réveillon 2027 - RV-EXEMPLO');
+  assert(title('A'.repeat(120)) === 'Réveillon 2027 - ' + 'A'.repeat(80) + ' - RV-EXEMPLO');
+});
 
 Deno.test('PDF exige status confirmado e pagamento ativo, inclusive sinal abaixo do sugerido', () => {
   assert(canDownloadConfirmation(booking));
@@ -85,6 +93,6 @@ Deno.test('PDF permanece completo sem imagem e pagina regras longas sem cortar p
     { loadImage: async () => { throw new Error('foto offline'); }, now: '2026-11-12T13:00:00Z' });
   const doc = await PDFDocument.load(bytes);
   assert(doc.getPageCount() > 2);
-  assert(doc.getTitle().includes(booking.public_code));
+  assert(doc.getTitle() === 'Réveillon 2027 - Cliente de Exemplo - RV-EXEMPLO');
   assert(doc.getPages().every((page) => page.getWidth() > 590));
 });

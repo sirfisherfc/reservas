@@ -35,8 +35,9 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-def verify_pdf(path):
+def verify_pdf(path, filename):
     reader = PdfReader(path)
+    assert reader.metadata.title + '.pdf' == filename
     assert len(reader.pages) == 2, 'O resumo e as regras devem caber em duas páginas no exemplo'
     first, terms = [page.extract_text() for page in reader.pages]
     for required in ['Cliente de Exemplo', 'RV-EXEMPLO', '31/12/2026', '01/01/2027']:
@@ -121,13 +122,13 @@ def run():
                     # Repetir clique no botão desabilitado não reconsulta nem baixa outro PDF.
                     page.locator('#confirmation-pdf-btn').evaluate('(b)=>b.click()')
                 download = download_info.value
-                assert download.suggested_filename == 'reveillon-RV-EXEMPLO.pdf'
+                assert download.suggested_filename == 'Réveillon 2027 - Cliente de Exemplo - RV-EXEMPLO.pdf'
                 pdf_path = output / f'reveillon-example-{width}.pdf'
                 download.save_as(str(pdf_path))
                 expect(button).to_be_enabled()
                 assert len(downloads) == 1
                 assert page.evaluate('fixtureCalls.length') == 1
-                text = verify_pdf(pdf_path)
+                text = verify_pdf(pdf_path, download.suggested_filename)
                 for required in ['B09', 'Pagamento parcial', '20/12/2026', 'chave-de-teste', 'maquininha',
                                  'Desconto na parte paga via Pix (8%) - R$ 19,20', 'Valor já pago via Pix - R$ 220,80',
                                  'Falta pagar no cartão R$ 560,00 ou no Pix com 8% de desconto R$ 515,20']:
@@ -149,13 +150,16 @@ def run():
 
                 # A mesma ficha aberta agora recebe uma reserva quitada na reconsulta.
                 def paid_pdf(case, booking):
-                    page.evaluate(f'window.fixtureReadError=false; window.fixtureBooking={booking}')
+                    page.evaluate(f'''window.fixtureReadError=false; window.fixtureBooking={booking};
+                        window.fixtureBooking.customer_name="Cliente de Exemplo / João D'Ávila"''')
                     with page.expect_download() as paid_download:
                         button.click()
                     paid_path = output / f'reveillon-{case}-{width}.pdf'
+                    filename = paid_download.value.suggested_filename
+                    assert filename == "Réveillon 2027 - Cliente de Exemplo João D'Ávila - RV-EXEMPLO.pdf"
                     paid_download.value.save_as(str(paid_path))
                     expect(button).to_be_enabled()
-                    paid = verify_pdf(paid_path)
+                    paid = verify_pdf(paid_path, filename)
                     assert 'Reserva quitada' in paid and 'Não há saldo a pagar.' in paid
                     for hidden in ['R$ 0,00', 'maquininha', 'comprovante', 'chave-de-teste',
                                    'Pague o saldo', '20/12/2026', 'Falta pagar']:

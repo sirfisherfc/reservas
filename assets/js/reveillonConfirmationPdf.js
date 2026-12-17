@@ -18,6 +18,18 @@ const C = {
 };
 const METHODS = { pix: 'via Pix', debito: 'no débito', credito: 'no crédito' };
 
+// Mesmo padrão das propostas de eventos. O código distingue clientes com o mesmo nome.
+export function confirmationTitle(booking, event) {
+  const part = (value, limit) => {
+    const clean = String(value ?? '').normalize('NFC')
+      .replace(/[^\p{L}\p{M}\p{N} .’'-]/gu, ' ').replace(/\s+/g, ' ').trim();
+    return Array.from(clean).slice(0, limit).join('').trim();
+  };
+  const code = booking.public_code.replace(/[^a-z0-9-]/gi, '');
+  return [part(event.name, 40) || 'Réveillon', part(booking.customer_name, 80), code]
+    .filter(Boolean).join(' - ');
+}
+
 // Helvetica suporta WinAnsi. Preserva acentos; substitui apenas glifos ausentes.
 function safe(value) {
   return String(value ?? '').normalize('NFC')
@@ -142,7 +154,7 @@ async function loadLocalImage(file) {
 export async function buildReveillonConfirmationPdf(booking, event, terms, options = {}) {
   const data = confirmationData(booking, event, terms);
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`${data.eventName} - reserva ${data.code}`);
+  pdf.setTitle(confirmationTitle(booking, event));
   pdf.setAuthor('Sir Fisher');
   pdf.setSubject('Confirmação da reserva, pagamentos e regras do evento');
   const normal = await pdf.embedFont(StandardFonts.Helvetica);

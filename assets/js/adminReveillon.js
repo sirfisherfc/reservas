@@ -494,12 +494,12 @@ async function downloadConfirmation(bookingId, button) {
   try {
     // Reconsulta status e pagamentos: a ficha aberta pode ter ficado desatualizada.
     const { booking, event, terms } = await loadReveillonConfirmation(supabase, bookingId);
-    const { buildReveillonConfirmationPdf } = await import('./reveillonConfirmationPdf.js?v=20261217-pagamento');
+    const { buildReveillonConfirmationPdf, confirmationTitle } = await import('./reveillonConfirmationPdf.js?v=20261217-cliente');
     const bytes = await buildReveillonConfirmationPdf(booking, event, terms);
     url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `reveillon-${booking.public_code.replace(/[^a-zA-Z0-9-]/g, '')}.pdf`;
+    link.download = `${confirmationTitle(booking, event)}.pdf`;
     document.body.appendChild(link);
     link.click();
     link.remove();

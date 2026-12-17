@@ -81,6 +81,10 @@ publicação do recurso. Disponível somente para administradores, em reservas
 com status sinal pago/quitada e pelo menos um pagamento ativo. Cortesia sem
 pagamento não habilita a emissão.
 
+O nome do arquivo e o título do PDF identificam o evento, o responsável e o
+código da reserva, por exemplo `Réveillon 2027 - João D'Ávila - RV-EXEMPLO.pdf`.
+O download usa o nome atualizado na ficha e preserva os acentos.
+
 O PDF reúne responsável, código, tipo e número da mesa, pessoas, data, horários,
 endereço, itens incluídos, programação e crédito de consumação incluído na reserva.
 

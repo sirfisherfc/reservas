@@ -32,6 +32,13 @@ export const booking = {
     children_discount: 0, manual_discount: 0 },
 };
 
+export const paidPix = {
+  ...booking, status: 'quitada', table_type: 'Mesa lateral', table_label: '06', adults: 8,
+  payments: [{ ...booking.payments[0], amount: 2576 }],
+  price: { ...booking.price, total: 2800, total_pix: 2576, paid_net: 2576, paid_gross: 2800,
+    balance: 0, balance_pix: 0, consumption_total: 800 },
+};
+
 export const terms = {
   id: 'terms-original', event_id: event.id, version: 1,
   body: 'TERMOS E CONDIÇÕES\n\n1. CONSUMAÇÃO\nCrédito válido somente na noite do evento, sem restituição em dinheiro.\n\n2. REGRAS\nProibidos fogos e pirotecnia.',

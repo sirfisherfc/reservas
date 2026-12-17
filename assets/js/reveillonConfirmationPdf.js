@@ -16,7 +16,7 @@ const C = {
   cream: rgb(.984, .969, .937), line: rgb(.890, .863, .812),
   green: rgb(.157, .451, .337), white: rgb(1, 1, 1),
 };
-const METHODS = { pix: 'Pix', debito: 'Débito', credito: 'Crédito' };
+const METHODS = { pix: 'via Pix', debito: 'no débito', credito: 'no crédito' };
 
 // Helvetica suporta WinAnsi. Preserva acentos; substitui apenas glifos ausentes.
 function safe(value) {
@@ -50,12 +50,20 @@ export function confirmationData(booking, event, terms) {
   }
   const p = booking.price || {};
   const payments = booking.payments.filter((pay) => !pay.voided_at).map((pay) => ({
-    amount: amount(pay.amount), method: METHODS[pay.method] || 'Pagamento',
+    amount: amount(pay.amount), method: METHODS[pay.method] || '',
   }));
   const received = payments.reduce((sum, pay) => sum + pay.amount, 0);
-  if (Math.abs(received - amount(p.paid_net)) > .011) {
+  const paidNet = amount(p.paid_net);
+  const paidGross = amount(p.paid_gross);
+  if (Math.round(received * 100) !== Math.round(paidNet * 100) || paidGross < paidNet) {
     throw new Error('Os pagamentos mudaram. Atualize a ficha antes de gerar o PDF.');
   }
+  // O banco já converteu cada Pix com a taxa da reserva, inclusive em pagamentos mistos.
+  const pixSaving = Math.round((paidGross - paidNet) * 100) / 100;
+  const total = amount(p.total);
+  const balance = amount(p.balance);
+  // Uma quitação manual pode manter saldo no cálculo, sem gerar nova cobrança.
+  const paidInFull = booking.status === 'quitada' || balance === 0;
   const vars = {
     pix_discount_pct: pct(amount(booking.snap_pix_discount_pct)),
     deposit_pct: pct(amount(booking.snap_deposit_pct)),
@@ -68,8 +76,9 @@ export function confirmationData(booking, event, terms) {
     code: safe(booking.public_code), name: safe(booking.customer_name),
     table: safe(booking.table_label), tableType: safe(booking.table_type),
     adults: Number(booking.adults), children: Number(booking.children), infants: Number(booking.infants),
-    total: amount(p.total), totalPix: amount(p.total_pix), received,
-    balance: amount(p.balance), balancePix: amount(p.balance_pix),
+    total, received: paidNet, pixSaving,
+    balance, balancePix: amount(p.balance_pix), paidInFull,
+    settlementAdjustment: paidInFull ? Math.round((total - paidGross) * 100) / 100 : 0,
     consumption: amount(p.consumption_total), childDiscount: amount(p.children_discount ?? 0),
     manualDiscount: amount(p.manual_discount ?? 0), payments,
     pixDiscount: amount(booking.snap_pix_discount_pct),
@@ -85,8 +94,43 @@ export function confirmationData(booking, event, terms) {
     childrenRules: (Array.isArray(event.texts?.children_rules) ? event.texts.children_rules : []).map(text),
     terms: safe(terms.body), termsVersion: terms.version,
     acceptedAt: booking.terms_accepted_at || null,
-    paidInFull: booking.status === 'quitada' && amount(p.balance) === 0,
   };
+}
+
+function paymentSummary(data) {
+  const byMethod = new Map();
+  data.payments.forEach((p) => byMethod.set(p.method, (byMethod.get(p.method) || 0) + p.amount));
+  const method = byMethod.size === 1 && data.payments[0].method ? ` ${data.payments[0].method}` : '';
+  const breakdown = byMethod.size > 1
+    ? [...byMethod].map(([label, value]) => `${money(value)} ${label}`).join(' + ') : '';
+  const rate = `${pct(data.pixDiscount)}%`;
+  const rows = [];
+  const totals = [];
+  const delta = data.settlementAdjustment;
+
+  // O excedente bruto pode incluir conversão de Pix. Nesse caso, atestar apenas o que foi pago.
+  if (delta >= -.01) {
+    if (data.childDiscount) rows.push(['Desconto para crianças', `- ${money(data.childDiscount)}`]);
+    if (data.manualDiscount) rows.push(['Desconto na reserva', `- ${money(data.manualDiscount)}`]);
+    if (data.pixSaving) {
+      const label = data.paidInFull && byMethod.size === 1 && !delta ? 'Desconto no Pix' : 'Desconto na parte paga via Pix';
+      rows.push([`${label} (${rate})`, `- ${money(data.pixSaving)}`]);
+    }
+    if (delta) {
+      const label = Math.abs(delta) === .01 ? 'Arredondamento' : 'Ajuste na quitação';
+      rows.push([label, `${delta > 0 ? '-' : '+'} ${money(Math.abs(delta))}`]);
+    }
+    if (!data.paidInFull) rows.push([`Valor já pago${method}`, `- ${money(data.received)}`]);
+    if (rows.length) rows.unshift(['Valor da reserva', money(data.total + data.childDiscount + data.manualDiscount)]);
+  }
+  if (data.paidInFull) {
+    totals.push([`Total pago${method}`, data.received]);
+  } else if (data.balancePix === data.balance) {
+    totals.push(['Falta pagar no Pix ou no cartão', data.balance]);
+  } else {
+    totals.push(['Falta pagar no cartão', data.balance], [`ou no Pix com ${rate} de desconto`, data.balancePix]);
+  }
+  return { rows, totals, breakdown };
 }
 
 async function loadLocalImage(file) {
@@ -188,40 +232,50 @@ export async function buildReveillonConfirmationPdf(booking, event, terms, optio
   pair('Evento', `${dateTimeBR(data.startsAt, data.timezone, { withYear: true })} até ${dateTimeBR(data.endsAt, data.timezone, { withYear: true })}`);
   paragraph(`${data.venue} - ${data.address}`, { size: 9.5, color: C.muted, gap: 10 });
 
-  section('Pagamento e saldo');
-  const cardHeight = 68;
-  ensure(cardHeight + 15);
-  page.drawRectangle({ x: M, y: y - cardHeight + 12, width: CW, height: cardHeight, color: C.cream });
-  const cols = [
-    ['Valor contratado', money(data.total)], ['Recebido', money(data.received)],
-    [data.paidInFull ? 'Pagamento quitado' : 'Saldo no Pix', money(data.balancePix)],
-  ];
-  cols.forEach(([label, value], i) => {
-    const x = M + 14 + i * (CW / 3);
-    draw(label, x, y - 6, 9, normal, C.muted);
-    draw(value, x, y - 31, 19, serif, i === 2 ? C.green : C.navy);
-  });
-  y -= cardHeight + 4;
-  paragraph(`Total no Pix: ${money(data.totalPix)} (${pct(data.pixDiscount)}% de desconto). Saldo no débito/crédito: ${money(data.balance)}.`, { size: 9, gap: 5 });
-  const byMethod = new Map();
-  data.payments.forEach((p) => byMethod.set(p.method, (byMethod.get(p.method) || 0) + p.amount));
-  paragraph(`Pagamento registrado: ${[...byMethod].map(([method, value]) => `${money(value)} em ${method}`).join(' + ')}.`, { size: 9, gap: 5 });
-  if (data.childDiscount || data.manualDiscount) {
-    paragraph(`Descontos já considerados: crianças ${money(data.childDiscount)}; outros descontos ${money(data.manualDiscount)}.`, { size: 9, gap: 5 });
+  const { rows, totals, breakdown } = paymentSummary(data);
+  const rowHeight = 17;
+  const totalHeight = 24;
+  const cardHeight = rows.length * rowHeight + totals.length * totalHeight + (rows.length ? 29 : 17);
+  ensure(cardHeight + 42);
+  const color = data.paidInFull ? C.green : C.navy;
+  const status = data.paidInFull ? 'Reserva quitada' : 'Pagamento parcial';
+  const note = data.paidInFull ? 'Não há saldo a pagar.'
+    : data.balanceDue ? `Pague o saldo até ${dateBR(data.balanceDue)}.` : 'Combine o prazo com nossa equipe.';
+  draw(status, M, y - 6, 13, bold, color);
+  draw(note, W - M - bold.widthOfTextAtSize(note, 10), y - 6, 10, bold, color);
+  y -= 15;
+  page.drawRectangle({ x: M, y: y - cardHeight, width: CW, height: cardHeight, color: C.cream });
+  const right = W - M - 15;
+  y -= 4;
+  for (const [label, value] of rows) {
+    y -= rowHeight;
+    draw(label, M + 15, y, 11);
+    draw(value, right - normal.widthOfTextAtSize(safe(value), 11), y, 11);
   }
-  if (data.balance > 0) {
-    paragraph(data.balanceDue ? `Quite o saldo até ${dateBR(data.balanceDue)}.` : 'Combine o prazo do saldo com nossa equipe.', { font: bold, size: 10, color: C.coral, gap: 6 });
+  if (rows.length) {
+    y -= 12;
+    page.drawLine({ start: { x: M + 15, y }, end: { x: right, y }, thickness: .75, color: C.line });
+  }
+  for (const [label, value] of totals) {
+    y -= totalHeight;
+    const formatted = safe(money(value));
+    draw(label, M + 15, y, 12, bold, color);
+    draw(formatted, right - serif.widthOfTextAtSize(formatted, 18), y, 18, serif, color);
+  }
+  y -= 28;
+  if (breakdown) paragraph(`Pagamentos: ${breakdown}.`, { size: 9, gap: 5 });
+  if (!data.paidInFull) {
     if (data.pixKey) {
       paragraph(`Chave Pix: ${data.pixKey}${data.pixHolder ? ` | ${data.pixHolder}` : ''}`, { size: 8.5, gap: 4 });
     }
     paragraph('Envie o comprovante pelo WhatsApp para a equipe conferir e registrar o pagamento.', { size: 9, gap: 4 });
+    if (data.cardNote) paragraph(data.cardNote, { size: 8.5, color: C.muted, gap: 5 });
   }
-  if (data.cardNote) paragraph(data.cardNote, { size: 8.5, color: C.muted, gap: 5 });
 
-  section('Consumação da sua mesa');
-  y -= 8;
-  paragraph(money(data.consumption), { size: 21, font: serif, color: C.green, gap: 5 });
-  if (data.menuNote) paragraph(data.menuNote, { size: 9.5, gap: 5 });
+  if (data.consumption > 0) {
+    section(`Sua reserva inclui ${money(data.consumption)} em consumação`);
+    if (data.menuNote) paragraph(data.menuNote, { size: 9.5, gap: 5 });
+  }
 
   section('Incluído no evento');
   data.included.forEach((item) => paragraph(`- ${item}`, { size: 9.5, gap: 3 }));

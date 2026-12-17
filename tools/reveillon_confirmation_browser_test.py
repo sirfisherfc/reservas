@@ -35,6 +35,29 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
+def verify_pdf(path):
+    reader = PdfReader(path)
+    assert len(reader.pages) == 2, 'O resumo e as regras devem caber em duas páginas no exemplo'
+    first, terms = [page.extract_text() for page in reader.pages]
+    for required in ['Cliente de Exemplo', 'RV-EXEMPLO', '31/12/2026', '01/01/2027']:
+        assert required in first, f'Conteúdo ausente: {required}'
+    assert 'CONSUMAÇÃO' in terms and 'FORO' in terms
+    assert 'PRIVAD' not in first + terms, 'Campo interno vazou para o PDF'
+    assert '{child_' not in first + terms
+    for outdated in ['Valor contratado', 'Recebido', 'Pagamento quitado', 'Total no Pix', 'Pagamento registrado']:
+        assert outdated not in first
+    with fitz.open(path) as doc:
+        for i, pdf_page in enumerate(doc):
+            pdf_page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5)).save(path.with_name(f'{path.stem}-{i+1}.png'))
+            for block in pdf_page.get_text('dict')['blocks']:
+                for line in block.get('lines', []):
+                    for span in line['spans']:
+                        x0, y0, x1, y1 = span['bbox']
+                        assert x0 >= 35 and x1 < 565, f'Texto fora da largura: {span["text"]}'
+                        assert y0 > 8 and y1 < 823, f'Texto fora da página: {span["text"]}'
+    return ' '.join(first.split())
+
+
 def run():
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -81,7 +104,8 @@ def run():
                 page.evaluate('''async (body)=>{
                   const f=await import('../tools/reveillon_confirmation_fixture.mjs');
                   window.fixtureBooking=structuredClone(f.booking);
-                  window.fixtureEvent=structuredClone(f.event);
+                  window.fixturePaid=structuredClone(f.paidPix);
+                  window.fixtureEvent={...f.event,pix_key:'chave-de-teste'};
                   window.fixtureTerms={...f.terms,body};
                   fixtureRender({...fixtureBooking,status:'pre_reserva'});
                 }''', terms_body)
@@ -103,22 +127,12 @@ def run():
                 expect(button).to_be_enabled()
                 assert len(downloads) == 1
                 assert page.evaluate('fixtureCalls.length') == 1
-                reader = PdfReader(pdf_path)
-                text = '\n'.join(page.extract_text() for page in reader.pages)
-                for required in ['Cliente de Exemplo', 'RV-EXEMPLO', 'B09', '515,20', '220,80',
-                                 '20/12/2026', '31/12/2026', '01/01/2027', 'CONSUMAÇÃO', 'FORO']:
+                text = verify_pdf(pdf_path)
+                for required in ['B09', 'Pagamento parcial', '20/12/2026', 'chave-de-teste', 'maquininha',
+                                 'Desconto na parte paga via Pix (8%) - R$ 19,20', 'Valor já pago via Pix - R$ 220,80',
+                                 'Falta pagar no cartão R$ 560,00 ou no Pix com 8% de desconto R$ 515,20']:
                     assert required in text, f'Conteúdo ausente: {required}'
-                assert 'PRIVAD' not in text, 'Campo interno vazou para o PDF'
-                assert '{child_' not in text
-                with fitz.open(pdf_path) as doc:
-                    for i, pdf_page in enumerate(doc):
-                        pdf_page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5)).save(output / f'page-{width}-{i+1}.png')
-                        for block in pdf_page.get_text('dict')['blocks']:
-                            for line in block.get('lines', []):
-                                for span in line['spans']:
-                                    x0, y0, x1, y1 = span['bbox']
-                                    assert x0 >= 35 and x1 < 565, f'Texto fora da largura: {span["text"]}'
-                                    assert y0 > 8 and y1 < 823, f'Texto fora da página: {span["text"]}'
+                assert 'Reserva quitada' not in text and '736,00' not in text
 
                 # Reserva cancelada desde a abertura: nenhum segundo download.
                 page.evaluate("window.fixtureFreshStatus='cancelada'")
@@ -132,6 +146,40 @@ def run():
                 expect(button).to_be_enabled()
                 assert len(downloads) == 1
                 assert page.locator('.rv-sheet').evaluate('(el)=>el.scrollWidth<=el.clientWidth')
+
+                # A mesma ficha aberta agora recebe uma reserva quitada na reconsulta.
+                def paid_pdf(case, booking):
+                    page.evaluate(f'window.fixtureReadError=false; window.fixtureBooking={booking}')
+                    with page.expect_download() as paid_download:
+                        button.click()
+                    paid_path = output / f'reveillon-{case}-{width}.pdf'
+                    paid_download.value.save_as(str(paid_path))
+                    expect(button).to_be_enabled()
+                    paid = verify_pdf(paid_path)
+                    assert 'Reserva quitada' in paid and 'Não há saldo a pagar.' in paid
+                    for hidden in ['R$ 0,00', 'maquininha', 'comprovante', 'chave-de-teste',
+                                   'Pague o saldo', '20/12/2026', 'Falta pagar']:
+                        assert hidden not in paid, f'Cobrança indevida: {hidden}'
+                    return paid
+
+                page.evaluate('window.fixturePartial=fixtureBooking')
+                paid = paid_pdf('quitada', 'fixturePaid')
+                assert 'Valor da reserva R$ 2.800,00 Desconto no Pix (8%) - R$ 224,00 Total pago via Pix R$ 2.576,00' in paid
+                assert 'Sua reserva inclui R$ 800,00 em consumação' in paid
+                assert paid.count('2.576,00') == 1 and 'cartão' not in paid
+                if width == 1366:
+                    card = paid_pdf('cartao', '''{...fixturePaid, payments:[{amount:2800,method:'credito'}],
+                        price:{...fixturePaid.price,paid_net:2800}}''')
+                    assert 'Total pago no crédito R$ 2.800,00' in card and 'Pix' not in card
+                    mixed = paid_pdf('mista', '''{...fixturePaid, adults:7,children:1,
+                        payments:[{amount:368,method:'pix'},{amount:2250,method:'debito'}],
+                        price:{...fixturePaid.price,total:2650,total_pix:2438,paid_gross:2650,paid_net:2618,
+                               children_discount:100,manual_discount:50}}''')
+                    assert 'Valor da reserva R$ 2.800,00 Desconto para crianças - R$ 100,00 Desconto na reserva - R$ 50,00' in mixed
+                    assert 'Desconto na parte paga via Pix (8%) - R$ 32,00 Total pago R$ 2.618,00' in mixed
+                    assert 'R$ 368,00 via Pix + R$ 2.250,00 no débito' in mixed
+                    manual = paid_pdf('manual', "{...fixturePartial,status:'quitada'}")
+                    assert 'Ajuste na quitação - R$ 560,00 Total pago via Pix R$ 220,80' in manual
                 assert not errors, errors
                 context.close()
             browser.close()

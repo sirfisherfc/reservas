@@ -494,7 +494,7 @@ async function downloadConfirmation(bookingId, button) {
   try {
     // Reconsulta status e pagamentos: a ficha aberta pode ter ficado desatualizada.
     const { booking, event, terms } = await loadReveillonConfirmation(supabase, bookingId);
-    const { buildReveillonConfirmationPdf } = await import('./reveillonConfirmationPdf.js');
+    const { buildReveillonConfirmationPdf } = await import('./reveillonConfirmationPdf.js?v=20261217-pagamento');
     const bytes = await buildReveillonConfirmationPdf(booking, event, terms);
     url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const link = document.createElement('a');

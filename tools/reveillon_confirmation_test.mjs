@@ -1,7 +1,7 @@
 import { canDownloadConfirmation, loadReveillonConfirmation } from '../assets/js/reveillonConfirmation.js';
 import { confirmationData, buildReveillonConfirmationPdf } from '../assets/js/reveillonConfirmationPdf.js';
 import { PDFDocument } from '../assets/vendor/pdf-lib-1.17.1/pdf-lib.esm.min.js';
-import { booking, event, terms } from './reveillon_confirmation_fixture.mjs';
+import { booking, paidPix, event, terms } from './reveillon_confirmation_fixture.mjs';
 
 function assert(condition, message = 'Falha na verificação') {
   if (!condition) throw new Error(message);
@@ -26,17 +26,31 @@ Deno.test('PDF exige status confirmado e pagamento ativo, inclusive sinal abaixo
 Deno.test('valores contratados, pagamentos mistos e estornados; nenhum campo privado no documento', () => {
   const d = confirmationData(booking, event, terms);
   assert(d.balancePix === 515.20 && d.received === 220.80 && d.pixDiscount === 8);
-  assert(d.totalPix === 736, 'Usou desconto atual do evento em lugar do contratado');
+  assert(d.pixSaving === 19.20 && !d.paidInFull, 'Aplicou desconto além da parcela paga');
   assert(!JSON.stringify(d).includes('PRIVAD'));
   const changed = structuredClone(booking);
   changed.payments.push({ amount: 100, method: 'debito' }, { amount: 999, method: 'pix', voided_at: '2026-11-12' });
-  changed.price.paid_net = 320.80;
+  Object.assign(changed.price, { paid_net: 320.80, paid_gross: 340, balance: 460, balance_pix: 423.20 });
   const mixed = confirmationData(changed, event, terms);
   assert(mixed.received === 320.80 && mixed.payments.length === 2);
+  assert(mixed.pixSaving === 19.20 && mixed.balance === 460 && mixed.balancePix === 423.20);
   throws(() => confirmationData(changed, event, { ...terms, id: 'terms-new' }));
   throws(() => confirmationData(changed, { ...event, id: 'other-event' }, terms));
   throws(() => confirmationData({ ...booking, price: {} }, event, terms));
   throws(() => confirmationData({ ...booking, payments: [{ amount: 900 }] }, event, terms));
+  throws(() => confirmationData({ ...booking, price: { ...booking.price, paid_gross: 200 } }, event, terms));
+});
+
+Deno.test('quitação distingue desconto Pix, cartão e ajuste manual', () => {
+  const pix = confirmationData(paidPix, event, terms);
+  assert(pix.paidInFull && pix.pixDiscount === 8 && pix.pixSaving === 224);
+  assert(pix.total === 2800 && pix.received === 2576 && pix.settlementAdjustment === 0);
+  const card = confirmationData({ ...paidPix, payments: [{ amount: 2800, method: 'credito' }],
+    price: { ...paidPix.price, paid_net: 2800 } }, event, terms);
+  assert(card.paidInFull && card.received === 2800 && card.pixSaving === 0);
+  const manual = confirmationData({ ...booking, status: 'quitada' }, event, terms);
+  assert(manual.paidInFull && manual.received === 220.80 && manual.pixSaving === 19.20);
+  assert(manual.settlementAdjustment === 560);
 });
 
 Deno.test('reconsulta a reserva antes de baixar e usa os termos vinculados', async () => {

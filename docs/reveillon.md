@@ -81,12 +81,23 @@ publicação do recurso. Disponível somente para administradores, em reservas
 com status sinal pago/quitada e pelo menos um pagamento ativo. Cortesia sem
 pagamento não habilita a emissão.
 
-O PDF reúne responsável, código, tipo/número da mesa, pessoas, data, horários,
-endereço, itens incluídos, programação cadastrada, consumação, valor contratado,
-desconto Pix original, pagamentos por forma, saldo e vencimento. Inclui a chave
-Pix cadastrada quando há saldo, contato oficial e as condições integrais da
-versão vinculada à reserva. Sem versão vinculada, usa a mais recente do evento
-e informa a ausência de aceite quando não registrado. Os preços são os da
+O PDF reúne responsável, código, tipo e número da mesa, pessoas, data, horários,
+endereço, itens incluídos, programação e crédito de consumação incluído na reserva.
+
+- **Reserva quitada** mostra o valor antes dos descontos, cada desconto aplicado
+  e o total pago. Por exemplo, uma mesa de R$ 2.800,00 com 8% de desconto no Pix
+  tem R$ 224,00 de desconto e R$ 2.576,00 pagos. O documento informa que não há
+  saldo a pagar e omite a cobrança. A quitação manual identifica o ajuste em
+  separado do dinheiro pago.
+- **Pagamento parcial** mostra quanto o cliente já pagou e quanto falta no
+  cartão **ou** no Pix, com prazo, chave Pix cadastrada e orientações de pagamento.
+- O desconto do Pix considera só a parte já paga por esse meio, conforme os
+  valores da reserva (`paid_gross` menos `paid_net`). Se houver mais de uma
+  forma de pagamento, o PDF também detalha o valor pago em cada uma.
+
+O documento traz o contato oficial e as condições integrais da versão vinculada
+à reserva. Sem versão vinculada, usa a mais recente do evento e informa a ausência
+de aceite quando não registrado. Os preços e o percentual de desconto são os da
 própria reserva, mesmo que o desconto atual do evento tenha mudado.
 
 É um documento para enviar após o sinal. Não há envio automático, anexos a

@@ -99,6 +99,10 @@ Só reservas com status `confirmada` ocupam a disponibilidade dos horários.
 
 O réveillon tem módulo próprio (tabelas `rv_*`, página `reveillon.html`, painel `admin/reveillon.html`) e **não altera** a reserva comum: lá continua sem mesa e com confirmação automática. A noite de 31/12/2026 está bloqueada em **Bloqueios**, e quem escolhe essa data no site vê o link para a página do réveillon (configuração `special_date_notices`). Passo a passo de uso no celular: [`reveillon.md`](reveillon.md).
 
+## Mensagem em uma data bloqueada
+
+Uma data em **Bloqueios** mostra ao cliente "Nenhum horário disponível". A configuração `special_date_notices` troca essa frase por uma mensagem própria da data. Em 1º e 2/01/2027, ela informa que a casa abre e atende só por ordem de chegada. O painel não tem tela para essa lista; o SQL aplicado está em [`supabase/avisos-datas.sql`](../supabase/avisos-datas.sql).
+
 ## Exportação CSV
 
 O botão **Exportar CSV** em Reservas (só admin) exporta as linhas da página atual, com os filtros e a classificação escolhidos.

@@ -33,14 +33,19 @@ No celular, abra **Painel → Réveillon → Configurar**:
 6. **Mesas e mapa:** o mapa inicial foi desenhado a partir da foto aérea e do croqui do Réveillon 2026 (mureta em diagonal, quiosque oval, DJ, árvore, cerca verde e calçadão), com as cadeiras de cada mesa. Para ajustar, toque em **Editar mapa**: arraste as mesas, o quiosque, o DJ e a árvore; gire a mesa selecionada com ⟲/⟳; depois toque em **Salvar posições**. Tamanho e forma de cada mesa ficam na lista logo abaixo, e o contorno da área, a mureta e a cerca ficam em "Mapa avançado" (JSON). No celular, o mapa rola para o lado para as mesas terem tamanho de toque.
 7. **Vendas e integrações:** marque **Vendas abertas no site** e toque em **Salvar**. Enquanto estiver desmarcado, o site mostra o mapa, mas não aceita pré-reservas.
 
-Tudo o que aparece no site (preços, prazos, textos, mensagens de WhatsApp) sai dessas telas. Nada fica fixo no código.
+O painel define preços, prazos, textos da festa e mensagens de WhatsApp. A página escolhe as chamadas de acordo com o mapa. Ao trocar de edição, revise também os textos e as ofertas no HTML estático e a data e o identificador do aviso em `assets/js/reservations.js`.
 
 ### A página pública (estrutura de venda)
 
 Topo com foto → **A noite** (4 fotos com legenda) → **Incluso** → **As mesas** (preço do lote atual e quantas estão livres, por tipo) → mapa e formulário → **Perguntas frequentes** → chamada final. No celular, um botão fixo "Escolher minha mesa" aparece enquanto o mapa não está na tela.
 
 - Em **Textos da página**: título de "A noite", legendas das fotos (`Título | texto`, uma por linha, na ordem das fotos), linha de prova (vazia = não aparece), perguntas extras (`Pergunta | Resposta`) e a chamada final. As demais perguntas frequentes (horário, pagamento, crianças, grupo, regras) são montadas dos textos que já existem, para a regra não ficar escrita em dois lugares.
-- A frase "Restam N das M mesas" no topo só aparece quando 40% ou mais das mesas já saíram. Antes disso, número baixo de vendas não é mostrado.
+- Com vendas abertas e mesas livres, o topo informa quantas restam quando 40% ou mais das mesas já saíram.
+- A faixa **ESGOTADO** aparece no mapa até o fim da festa quando há pelo menos uma mesa à venda e todas as mesas oferecidas pela casa estão reservadas. A função pública `rv_public_event` mostra os bloqueios como reservas. Por isso, `assets/js/reveillonAvailability.js` confere os estados em `rv_table_state`, descarta os bloqueios e exige confirmação de cada mesa ativa. Um mapa vazio, inteiramente bloqueado, com negociação pendente ou sem confirmação mantém a faixa oculta.
+- Para ver os números, toque na faixa ou em **Ver os números das mesas**. A faixa passa para a área de areia. O mesmo acontece ao usar o zoom ou navegar pelas mesas com o teclado. Toque na faixa outra vez para trazê-la de volta ao centro.
+- Quando a casa libera uma mesa, o mapa atualiza as chamadas. O formulário da reserva comum consulta a mesma disponibilidade para 31/12/2026. Quem já reservou pode consultar os detalhes da festa e a pré-reserva salva no aparelho durante o prazo do sinal.
+- Com GA4 ativo na edição, `reveillon_sold_out_view` registra uma visualização do aviso por carregamento da página do evento. Uma mesma pessoa pode gerar várias visitas. A medição não transmite dados da reserva.
+- Rode `python -B tools/reveillon_availability_browser_test.py` para simular mudanças de disponibilidade e falhas locais, sem criar reservas.
 - As fotos são as do site principal (`www.sirfisher.com.br/assets/img`), exceto duas, que ficam em `assets/img`. A do cartão "DJ e cantor ao vivo" (`festa-reveillon-sir-fisher-*`) é um quadro sem legenda do reel do Réveillon 2025 (Instagram, dez/2025), com a pista cheia; o letreiro do hotel ao fundo foi apagado e a imagem foi restaurada com IA (Gemini: nitidez e borrão de movimento), mantendo cena e pessoas. A do cartão "Os fogos de toda a orla" (`fogos-orla-reveillon-sir-fisher-*`) é uma montagem: a foto do pôr do sol do site levada para a noite, sem o toldo, com janelas e fogos desenhados e finalizada com IA (Gemini) para parecer foto real, porque o Instagram não tem foto boa da queima. O original e o script estão em `site/_materiais/midia/output/reveillon/`. Trocar por foto real da virada quando houver.
 
 ## Uso no dia a dia (celular)

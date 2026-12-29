@@ -2,6 +2,7 @@
 // Tudo o que é preço, prazo, regra ou texto de negócio vem de rv_public_event
 // e rv_simulate; o cálculo é sempre do banco (rv_calc_price), nunca daqui.
 import { supabase } from './supabaseClient.js';
+import { fetchReveillon } from './reveillonAvailability.js?v=20261228a';
 import { qs, qsa, maskPhone, setLoading, showToast, debounce } from './utils.js?v=20261007';
 import { initAttribution, reservationAttribution, initOpenAIAdsPixel } from './attribution.js?v=20261216b';
 import {
@@ -19,19 +20,54 @@ let lastSim = null;
 let simSeq = 0;
 let justBookedTableId = null;
 let pollTimer = null;
+let measuredSoldOut = false;
+let endTimer;
+let loadSeq = 0;
 
 const svg = qs('#rv-map');
+const ribbon = qs('#map-sold-out');
+const mapToggle = qs('#map-toggle');
+
+function setCompact(compact) {
+  ribbon.classList.toggle('is-compact', compact);
+  const action = compact ? 'Mostrar a faixa no centro' : 'Ver os números das mesas';
+  ribbon.setAttribute('aria-label', `Esgotado. ${action}`);
+  mapToggle.setAttribute('aria-expanded', String(!compact));
+  mapToggle.textContent = action;
+}
+
+function showSoldOut(soldOut) {
+  // Mantém a escolha do visitante durante as atualizações da mesma lotação.
+  if (soldOut && ribbon.hidden) setCompact(false);
+  ribbon.hidden = mapToggle.hidden = !soldOut;
+}
+
+for (const button of [ribbon, mapToggle]) {
+  button.addEventListener('click', () => setCompact(!ribbon.classList.contains('is-compact')));
+}
+svg.addEventListener('focusin', () => { if (!ribbon.hidden) setCompact(true); });
 
 // -------------------------------------------------------------------------
 // Carga e renderização
 // -------------------------------------------------------------------------
 async function load() {
-  const { data: result, error } = await supabase.rpc('rv_public_event', { p_slug: slug });
-  if (error || !result) {
+  const seq = ++loadSeq;
+  let result;
+  try {
+    result = await fetchReveillon(slug);
+  } catch { /* Avisa abaixo se a conexão cair. */ }
+  if (seq !== loadSeq) return false;
+  if (!result) {
+    clearTimeout(endTimer);
+    showSoldOut(false);
     qs('#load-error').classList.remove('hidden');
+    setText('#hero-title', 'Disponibilidade em atualização');
+    setText('#hero-subtitle', 'Atualize a página para consultar as mesas.');
+    setText('#map-hint', 'Não foi possível atualizar o mapa. Tente de novo em instantes.');
     return false;
   }
   data = result;
+  qs('#load-error').classList.add('hidden');
   vars = eventTextVars(data.event);
   return true;
 }
@@ -42,7 +78,7 @@ function typeOf(table) {
 
 function setText(sel, value) {
   const node = qs(sel);
-  if (node) node.textContent = value ?? '';
+  if (node && node.textContent !== (value ?? '')) node.textContent = value ?? '';
 }
 
 // "20:00" -> "20h", "02:30" -> "2h30"
@@ -60,16 +96,12 @@ function renderStatic() {
   const e = data.event;
   const t = e.texts || {};
   const venue = e.venue_name || 'Sir Fisher';
-  // Título da busca: edição + lugar + casa (ver o <title> do HTML).
-  document.title = `${e.name} na Beira-Mar de Fortaleza | ${venue}`;
   setText('#hero-kicker', t.hero_kicker);
-  setText('#hero-title', t.hero_title || e.name);
-  setText('#hero-subtitle', fillTemplate(t.hero_subtitle, vars));
   const day = new Date(e.starts_at).toLocaleDateString('pt-BR', { timeZone: e.timezone, day: 'numeric', month: 'long', year: 'numeric' });
   const hours = `das ${hourBR(e.starts_at, e.timezone)} às ${hourBR(e.ends_at, e.timezone)}`;
   setText('#hero-when', `${day} · ${hours} · ${venue}, Beira-Mar de Fortaleza`);
   const street = String(e.address || '').replace(/\s+[—–-]\s+/, ', no ').replace(/,?\s*Fortaleza\/CE$/, '');
-  setText('#intro', `O ${e.name} do ${venue} é na ${longDateBR(e.starts_at, e.timezone)}, ${hours}, no nosso salão de frente para o mar${street ? ` na ${street}` : ''}, em Fortaleza. O valor é por mesa, com consumação inclusa para usar no cardápio da casa, e você escolhe o seu lugar no mapa.`);
+  setText('#intro', `O ${e.name} do ${venue} é na ${longDateBR(e.starts_at, e.timezone)}, ${hours}, no nosso salão de frente para o mar${street ? ` na ${street}` : ''}, em Fortaleza. Cada mesa inclui um crédito de consumação para usar no cardápio da casa.`);
 
   if (t.experience_title) setText('#experience-title', t.experience_title);
   // "Título | texto", um por momento, na ordem das fotos da página.
@@ -82,8 +114,6 @@ function renderStatic() {
   });
   setText('#proof-line', t.proof_line);
   qs('#proof-line').classList.toggle('hidden', !t.proof_line);
-  if (t.final_title) setText('#final-title', t.final_title);
-  if (t.final_subtitle) setText('#final-subtitle', fillTemplate(t.final_subtitle, vars));
   renderFaq(e, t);
 
   const dateStr = longDateBR(e.starts_at, e.timezone);
@@ -115,10 +145,7 @@ function renderStatic() {
   qs('#legend-types').innerHTML = data.types.map((ty) => `
     <span class="rv-chip" style="--rv-type:${esc(ty.color)}"><i></i>${esc(ty.name)}</span>`).join('');
 
-  const closed = !e.sales_open;
-  qs('#closed-notice').classList.toggle('hidden', !closed);
   setText('#closed-text', fillTemplate(t.closed_message, vars));
-  setText('#map-hint', closed ? '' : 'Toque numa mesa livre para ver o valor.');
 }
 
 // Perguntas frequentes: as extras do painel (texts.faq, "Pergunta | Resposta")
@@ -145,11 +172,11 @@ function renderFaq(e, t) {
     ['Como funciona a consumação?', para(t.menu_note)],
     ['Como faço o pagamento?', [t.pix_note, t.card_note, t.guarantee_note, t.balance_note].map(para).join('')],
     ['Posso levar crianças?', list(t.children_rules)],
-    ['Somos um grupo grande. Como fazemos?', para(t.group_note)],
+    ['Somos um grupo grande. Como fazemos?', para(t.group_note), 'group-faq'],
     ['Quais são as regras e o cancelamento?', list(t.terms_summary)],
   ].filter(([q, a]) => q && a);
-  qs('#faq-list').innerHTML = items.map(([q, a]) => `
-    <details class="rv-faq__item"><summary>${esc(q)}</summary><div class="rv-faq__a">${a}</div></details>`).join('');
+  qs('#faq-list').innerHTML = items.map(([q, a, id]) => `
+    <details class="rv-faq__item"${id ? ` id="${id}"` : ''}><summary>${esc(q)}</summary><div class="rv-faq__a">${a}</div></details>`).join('');
 }
 
 // Resposta montada dos tipos de mesa do banco, para nunca divergir do preço real.
@@ -196,15 +223,52 @@ function syncEventJsonLd(open) {
   } catch { /* JSON estático fica como está */ }
 }
 
-// Cartões por tipo de mesa + linha de disponibilidade no topo. Recalcula a cada
-// atualização do mapa (Realtime/polling), então a escassez mostrada é a real.
+// Atualiza as chamadas junto com o mapa, inclusive quando uma mesa volta a ficar livre.
 function renderAvailability() {
   const open = data.tables.filter((tb) => tb.state !== 'bloqueada');
   const free = open.filter((tb) => tb.state === 'livre').length;
+  const e = data.event;
+  const t = e.texts || {};
+  const remaining = Date.parse(e.ends_at) - Date.now();
+  const ended = remaining <= 0;
+  const available = !ended && e.sales_open && free > 0;
+  const soldOut = remaining > 0 && data.soldOut;
+  showSoldOut(soldOut);
+  clearTimeout(endTimer);
+  if (remaining > 0) endTimer = setTimeout(renderAvailability, Math.min(remaining, 2147483647));
+  const status = ended ? 'Evento encerrado' : soldOut ? 'Mesas esgotadas'
+    : e.sales_open ? 'Sem mesas livres no momento' : 'Vendas encerradas';
+  const info = ended ? 'Obrigado a todos que passaram a virada com a gente!'
+    : e.sales_open ? 'Se uma mesa for liberada, ela aparecerá como livre no mapa.' : 'Confira os detalhes da festa abaixo.';
+  const cta = available ? 'Escolher minha mesa' : 'Ver mapa das mesas';
+  setText('#hero-title', available ? t.hero_title || e.name : status);
+  setText('#hero-subtitle', available ? fillTemplate(t.hero_subtitle, vars) : soldOut ? `Obrigado a todos que reservaram! ${info}` : info);
+  setText('#hero-cta', cta);
+  setText('#sticky-cta', cta);
+  setText('#map-title', available ? 'Escolha sua mesa no mapa' : 'Mapa das mesas');
+  setText('#map-hint', available ? 'Toque numa mesa livre para ver o valor.' : info);
+  qs('#closed-notice').classList.toggle('hidden', ended || !!e.sales_open);
+  qsa('#group-note, #group-faq').forEach((node) => node.classList.toggle('hidden', !available || free < 2));
+  setText('#final-title', available ? t.final_title || e.name : 'Já reservou sua mesa?');
+  setText('#final-subtitle', available ? fillTemplate(t.final_subtitle, vars) : 'Confira o horário, o endereço e o que está incluso na sua reserva.');
+  setText('#final-cta', available ? cta : 'Ver detalhes da festa');
+  qs('#final-cta').href = available ? '#mapa' : '#evento';
+
+  document.title = `${e.name} na Beira-Mar de Fortaleza${available ? '' : ' | ' + status} | ${e.venue_name || 'Sir Fisher'}`;
+  qs('meta[property="og:title"]').content = document.title;
+  qsa('meta[name="description"], meta[property="og:description"]').forEach((node) => {
+    node.content = `${available ? '' : status + '. '}${qs('#hero-when').textContent}. ${qs('#hero-subtitle').textContent}`;
+  });
+
+  // Visita à página esgotada, sem dados da reserva ou recontagem a cada atualização.
+  if (soldOut && e.tracking?.ga4 && !measuredSoldOut && typeof window.gtag === 'function') {
+    measuredSoldOut = true;
+    try { window.gtag('event', 'reveillon_sold_out_view', { send_to: 'G-F40Z5Y9QT6' }); }
+    catch { /* A medição não interfere no mapa. */ }
+  }
   const avail = qs('#hero-availability');
-  let msg = '';
-  if (open.length && free === 0) msg = 'Todas as mesas já foram reservadas.';
-  else if (open.length && free / open.length <= 0.6) msg = `Restam ${free} das ${open.length} mesas.`;
+  const msg = available && free / open.length <= 0.6
+    ? `${free === 1 ? 'Resta 1' : 'Restam ' + free} das ${open.length} mesas.` : '';
   avail.textContent = msg;
   avail.classList.toggle('hidden', !msg);
   syncEventJsonLd(open);
@@ -212,8 +276,9 @@ function renderAvailability() {
   qs('#types-cards').innerHTML = data.types.map((ty) => {
     const ofType = open.filter((tb) => tb.type_id === ty.id);
     if (!ofType.length) return '';
-    const n = ofType.filter((tb) => tb.state === 'livre').length;
-    const left = n === 0 ? 'Esgotadas' : n === 1 ? 'Última disponível' : `${n} disponíveis`;
+    const n = available ? ofType.filter((tb) => tb.state === 'livre').length : 0;
+    const left = (available || soldOut) && ofType.every((tb) => tb.state === 'reservada') ? 'Esgotadas'
+      : n === 0 ? 'Indisponíveis' : n === 1 ? 'Última disponível' : `${n} disponíveis`;
     const inc = ty.included_people;
     let people = `Valor da mesa para até ${inc} pessoas`;
     if (ty.allows_extra_chairs && ty.max_people > inc) people += ` · até ${ty.max_people} com cadeiras extras`;
@@ -248,10 +313,12 @@ function drawMap() {
 // ponto entre os dedos ficar parado. Vai de "mapa inteiro na tela" a 2,5×.
 function initMapZoom() {
   const wrap = svg.parentElement;
+  const frame = wrap.parentElement;
   let base = 0;
   const width = () => svg.getBoundingClientRect().width;
 
-  function setWidth(target, cx, cy) {
+  function setWidth(target, cx, cy, initial = false) {
+    if (!initial && !ribbon.hidden) setCompact(true);
     if (!base) base = width();
     const lo = Math.min(1, wrap.clientWidth / base);
     const next = Math.min(Math.max(target, base * lo), base * 2.5);
@@ -270,18 +337,18 @@ function initMapZoom() {
 
   let pinch = null;
   const dist = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-  wrap.addEventListener('touchstart', (e) => {
+  frame.addEventListener('touchstart', (e) => {
     if (e.touches.length === 2) pinch = { d: dist(e), w: width() };
   }, { passive: true });
-  wrap.addEventListener('touchmove', (e) => {
+  frame.addEventListener('touchmove', (e) => {
     if (e.touches.length !== 2 || !pinch) return;
     e.preventDefault();
     const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
     const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
     setWidth(pinch.w * (dist(e) / pinch.d), mx, my);
   }, { passive: false });
-  wrap.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinch = null; });
-  wrap.addEventListener('wheel', (e) => {
+  frame.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinch = null; });
+  frame.addEventListener('wheel', (e) => {
     if (!e.ctrlKey) return;
     e.preventDefault();
     setWidth(width() * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX, e.clientY);
@@ -291,7 +358,7 @@ function initMapZoom() {
   }));
 
   // No celular o mapa abre inteiro na tela; quem quiser aproxima.
-  if (wrap.scrollWidth > wrap.clientWidth) setWidth(wrap.clientWidth);
+  if (wrap.scrollWidth > wrap.clientWidth) setWidth(wrap.clientWidth, null, null, true);
 }
 
 // Botão fixo no celular: aparece depois do topo e some quando o mapa, o
@@ -319,7 +386,7 @@ function selectTable(table) {
     return;
   }
   if (table.state !== 'livre') {
-    showToast(`A mesa ${table.label} está ${stateLabel(table.state)}. Escolha uma mesa livre.`);
+    showToast(`A mesa ${table.label} está ${stateLabel(table.state)}.`);
     return;
   }
   selected = table;
@@ -657,7 +724,7 @@ async function refresh(full = false) {
     const now = data.tables.find((t) => t.id === prevSelected.id);
     if (!now || now.state !== 'livre') {
       if (prevSelected.id !== justBookedTableId) {
-        showToast(`A mesa ${prevSelected.label} acabou de ser reservada. Escolha outra.`, 'danger');
+        showToast(`A mesa ${prevSelected.label} deixou de estar disponível.`, 'danger');
       }
       selected = null;
       qs('#mesa').classList.add('hidden');
@@ -690,8 +757,6 @@ function subscribe() {
   startPolling(); // até o Realtime confirmar
 }
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-
 async function init() {
   initAttribution();
   if (!(await load())) return;
@@ -703,6 +768,7 @@ async function init() {
   const saved = loadBooking();
   if (saved) showSuccess(saved);
   subscribe();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 }
 
 init();

@@ -157,6 +157,33 @@ async function handleAvailabilityInputs() {
   clearAlert();
   selectedTime = null;
 
+  // A festa tem mapa próprio, inclusive para grupos maiores que o limite do salão.
+  if (dateInput.value === '2026-12-31') {
+    whatsappCta.classList.add('hidden');
+    const en = LANG === 'en';
+    renderSpecialDateNotice({
+      message: en ? "Check the New Year's Eve table map for availability." : 'Consulte o mapa de mesas do Réveillon.',
+      url: './reveillon.html?evento=reveillon-2027',
+      cta: en ? 'View event and table map' : 'Ver a festa e o mapa de mesas',
+    });
+    try {
+      const { fetchReveillon } = await import('./reveillonAvailability.js?v=20261228a');
+      const data = await fetchReveillon('reveillon-2027');
+      if (version !== availabilityVersion || !data) return;
+      const text = slotsContainer.querySelector('p');
+      if (Date.parse(data.event.ends_at) <= Date.now()) {
+        text.textContent = en ? 'The event has ended.' : 'A festa já terminou.';
+      } else if (data.soldOut) {
+        text.textContent = en ? "New Year's Eve is sold out. Any tables released will appear on the map."
+          : 'As mesas do Réveillon estão esgotadas. Se uma mesa for liberada, ela aparecerá no mapa.';
+      } else if (data.event.sales_open && data.tables.some((tb) => tb.state === 'livre')) {
+        text.textContent = en ? "See available tables on the New Year's Eve map."
+          : 'Confira as mesas livres no mapa do Réveillon.';
+      }
+    } catch { /* O link do evento continua disponível. */ }
+    return;
+  }
+
   if (checkPartySizeOverflow()) return;
 
   // Datas com reserva própria (ex.: Réveillon): mostra o aviso e o link em

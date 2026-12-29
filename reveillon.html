@@ -6,16 +6,16 @@
   <!-- SEO: o title e o JSON-LD abaixo são da edição atual. Na troca de edição
        ou de lote, confira title, description, JSON-LD e os textos de reserva
        (fallback) do corpo. O JS acerta título, preços e disponibilidade pelo banco. -->
-  <title>Réveillon 2027 na Beira-Mar de Fortaleza | Sir Fisher</title>
-  <meta name="description" content="31/12/2026, das 20h às 2h, no Sir Fisher (Av. Beira Mar, 3421, Meireles). DJ e cantor ao vivo e mesas de frente para o mar com consumação inclusa. Escolha a sua no mapa." />
+  <title>Réveillon 2027 | Mesas esgotadas | Sir Fisher</title>
+  <meta name="description" content="Mesas esgotadas para o Réveillon do Sir Fisher. Confira os detalhes da festa de 31/12/2026, das 20h às 2h, na Av. Beira Mar, 3421, Fortaleza." />
   <!-- A página indexável do Réveillon é www.sirfisher.com.br/reveillon/. Esta
        é a de venda (mapa e pré-reserva) e fica fora do Google para não competir. -->
   <meta name="robots" content="noindex, follow" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="pt_BR" />
   <meta property="og:url" content="https://reservas.sirfisher.com.br/reveillon.html" />
-  <meta property="og:title" content="Réveillon 2027 na Beira-Mar de Fortaleza | Sir Fisher" />
-  <meta property="og:description" content="31/12/2026, das 20h às 2h, de frente para o mar. DJ e cantor ao vivo e consumação inclusa. Escolha sua mesa no mapa." />
+  <meta property="og:title" content="Réveillon 2027 | Mesas esgotadas | Sir Fisher" />
+  <meta property="og:description" content="Mesas esgotadas para a festa de 31/12/2026, das 20h às 2h. Veja o mapa e as informações para quem já reservou." />
   <meta property="og:image" content="https://www.sirfisher.com.br/assets/img/pordosol-1200.jpg" />
   <!-- Evento (Google Search Central: structured-data/event). Preços = rv_lot_prices
        do Lote 2 (desde 17/11/2026); o reveillon.js reescreve offers (preço e SoldOut) com o banco. -->
@@ -58,9 +58,9 @@
       "name": "DJ e Cantor"
     },
     "offers": [
-      { "@type": "Offer", "name": "Mesa lateral (valor da mesa, cobre 8 pessoas)", "price": "3200.00", "priceCurrency": "BRL", "availability": "https://schema.org/InStock", "validFrom": "2026-11-17", "url": "https://reservas.sirfisher.com.br/reveillon.html" },
-      { "@type": "Offer", "name": "Mesa central (valor da mesa, cobre 4 pessoas)", "price": "1700.00", "priceCurrency": "BRL", "availability": "https://schema.org/InStock", "validFrom": "2026-11-17", "url": "https://reservas.sirfisher.com.br/reveillon.html" },
-      { "@type": "Offer", "name": "Bistrô (valor da mesa, 2 pessoas)", "price": "900.00", "priceCurrency": "BRL", "availability": "https://schema.org/InStock", "validFrom": "2026-11-17", "url": "https://reservas.sirfisher.com.br/reveillon.html" }
+      { "@type": "Offer", "name": "Mesa lateral (valor da mesa, cobre 8 pessoas)", "price": "3200.00", "priceCurrency": "BRL", "availability": "https://schema.org/SoldOut", "validFrom": "2026-11-17", "url": "https://reservas.sirfisher.com.br/reveillon.html" },
+      { "@type": "Offer", "name": "Mesa central (valor da mesa, cobre 4 pessoas)", "price": "1700.00", "priceCurrency": "BRL", "availability": "https://schema.org/SoldOut", "validFrom": "2026-11-17", "url": "https://reservas.sirfisher.com.br/reveillon.html" },
+      { "@type": "Offer", "name": "Bistrô (valor da mesa, 2 pessoas)", "price": "900.00", "priceCurrency": "BRL", "availability": "https://schema.org/SoldOut", "validFrom": "2026-11-17", "url": "https://reservas.sirfisher.com.br/reveillon.html" }
     ]
   }
   </script>
@@ -70,7 +70,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap" />
   <!-- ?v= força o celular a baixar CSS/JS novos junto com o HTML novo. Mude a cada alteração. -->
   <link rel="stylesheet" href="./assets/css/style.css?v=2026093008" />
-  <link rel="stylesheet" href="./assets/css/reveillon.css?v=20261107-reservadas" />
+  <link rel="stylesheet" href="./assets/css/reveillon.css?v=20261228a" />
   <!-- Mesmas tags base do index.html (medição de visita). As CONVERSÕES do
        réveillon só disparam se ligadas em rv_events.tracking (padrão: tudo off). -->
   <script>
@@ -106,14 +106,14 @@
       <img src="https://www.sirfisher.com.br/assets/img/pordosol-1200.jpg" srcset="https://www.sirfisher.com.br/assets/img/pordosol-800.jpg 800w, https://www.sirfisher.com.br/assets/img/pordosol-1200.jpg 1200w" sizes="100vw" width="1200" height="800" alt="Pôr do sol na Beira-Mar de Fortaleza, visto do Sir Fisher" fetchpriority="high" />
     </picture>
     <div class="container rv-hero__content">
-      <!-- Textos abaixo = fallback igual ao banco (rv_events.texts); o JS reescreve. -->
+      <!-- O JS confere a disponibilidade na primeira carga e a cada atualização do mapa. -->
       <h1 class="rv-hero__title">
         <span class="rv-hero__kicker" id="hero-kicker">Réveillon 2027 na Beira-Mar de Fortaleza</span>
-        <span id="hero-title">Vire o ano de frente para o mar</span>
+        <span id="hero-title" aria-live="polite">Mesas esgotadas</span>
       </h1>
-      <p class="rv-hero__sub" id="hero-subtitle">DJ e cantor ao vivo, o cardápio do Sir Fisher e os fogos de toda a orla à sua frente.</p>
+      <p class="rv-hero__sub" id="hero-subtitle">Obrigado a todos que reservaram! Se uma mesa for liberada, ela aparecerá como livre no mapa.</p>
       <p class="rv-hero__when" id="hero-when">31 de dezembro de 2026 · das 20h às 2h · Sir Fisher, Beira-Mar de Fortaleza</p>
-      <a href="#mapa" class="btn rv-cta" id="hero-cta">Escolher minha mesa</a>
+      <a href="#mapa" class="btn rv-cta" id="hero-cta">Ver mapa das mesas</a>
       <p class="rv-hero__avail hidden" id="hero-availability"></p>
     </div>
   </header>
@@ -128,7 +128,7 @@
       <div class="container rv-wide">
         <p class="rv-eyebrow">A noite</p>
         <h2 class="rv-h2" id="experience-title">Uma virada para lembrar</h2>
-        <p class="rv-lead" id="intro">O Réveillon 2027 do Sir Fisher é na quinta-feira, 31 de dezembro de 2026, das 20h às 2h, no nosso salão de frente para o mar na Av. Beira Mar, 3421, no Meireles, em Fortaleza. O valor é por mesa, com consumação inclusa para usar no cardápio da casa, e você escolhe o seu lugar no mapa.</p>
+        <p class="rv-lead" id="intro">O Réveillon 2027 do Sir Fisher é na quinta-feira, 31 de dezembro de 2026, das 20h às 2h, no nosso salão de frente para o mar na Av. Beira Mar, 3421, no Meireles, em Fortaleza. Cada mesa inclui um crédito de consumação para usar no cardápio da casa.</p>
         <div class="rv-moments">
           <figure class="rv-moment">
             <picture>
@@ -175,7 +175,7 @@
         <h2 class="rv-h2" id="included-title">Incluso em todas as mesas</h2>
         <ul class="rv-included" id="included-list"><li>1 Chandon por mesa</li><li>Welcome kit</li><li>Brindes do patrocinador</li></ul>
         <p class="rv-small text-soft" id="menu-note">Durante a noite servimos os pratos e bebidas do nosso cardápio, abatidos da consumação da mesa.</p>
-        <a class="rv-link" id="menu-link" target="_blank" rel="noopener" href="#">Ver o cardápio →</a>
+        <a class="rv-link" id="menu-link" target="_blank" rel="noopener" href="https://www.sirfisher.com.br/">Ver o cardápio →</a>
         <ul class="rv-facts">
           <li><span class="rv-facts__label">Quando</span><div><strong id="fact-date">Quinta-feira, 31 de dezembro de 2026</strong><span id="fact-time" class="text-soft">Das 20h às 2h</span></div></li>
           <li><span class="rv-facts__label">Onde</span><div><strong id="fact-venue">Sir Fisher</strong><a id="fact-address" class="text-soft" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=Av.%20Beira%20Mar%2C%203421%20%E2%80%94%20Meireles%2C%20Fortaleza%2FCE">Av. Beira Mar, 3421 — Meireles, Fortaleza/CE</a></div></li>
@@ -186,13 +186,13 @@
     <section class="rv-section" id="mesas">
       <div class="container rv-wide">
         <p class="rv-eyebrow">As mesas</p>
-        <h2 class="rv-h2">Escolha o seu lugar</h2>
+        <h2 class="rv-h2">Tipos de mesa e consumação</h2>
         <div class="rv-types" id="types-cards">
           <!-- Fallback do Lote 2 (rv_lot_prices); o JS troca pelos valores e pela disponibilidade do banco. -->
           <article class="rv-type" style="--rv-type:#2f6fb3">
             <h3><i aria-hidden="true"></i>Mesa lateral</h3>
             <p class="rv-type__desc">Junto à mureta, de frente para a praia. Duas mesas unidas, 8 cadeiras.</p>
-            <p class="rv-type__people">Valor da mesa para até 8 pessoas · até 16 com cadeiras extras</p>
+            <p class="rv-type__people">Valor da mesa para até 8 pessoas · até 10 com cadeiras extras</p>
             <p class="rv-type__price">R$&nbsp;3.200,00</p>
             <p class="rv-type__cons">R$&nbsp;800,00 de consumação inclusa</p>
             <a href="#mapa" class="rv-link">Ver no mapa →</a>
@@ -218,7 +218,7 @@
     </section>
 
     <section class="section container" id="mapa">
-      <h2 class="rv-h2 text-center">Escolha sua mesa no mapa</h2>
+      <h2 class="rv-h2 text-center" id="map-title">Mapa das mesas</h2>
       <div class="card rv-map-card">
         <div class="rv-legend" id="legend-types"></div>
         <div class="rv-legend rv-legend--states">
@@ -231,14 +231,18 @@
           <div class="rv-map-wrap">
             <svg id="rv-map" class="rv-map" role="group" aria-label="Mapa das mesas"></svg>
           </div>
+          <button type="button" class="rv-sold-out" id="map-sold-out" hidden>ESGOTADO</button>
           <div class="rv-zoom">
             <button type="button" data-zoom="out" aria-label="Afastar o mapa">−</button>
             <button type="button" data-zoom="in" aria-label="Aproximar o mapa">+</button>
           </div>
         </div>
-        <p class="hint text-center" id="map-hint">Toque numa mesa livre para ver o valor.</p>
+        <div class="text-center">
+          <button type="button" id="map-toggle" aria-controls="map-sold-out" hidden>Ver os números das mesas</button>
+        </div>
+        <p class="hint text-center" id="map-hint">Ative o JavaScript para consultar o mapa atualizado.</p>
         <p class="text-center hidden" id="my-booking"><a href="#sucesso" id="my-booking-link">Ver minha pré-reserva</a></p>
-        <div class="alert alert--info rv-small" id="group-note">Grupo maior que o máximo da mesa? Faça mais de uma reserva e escolha mesas vizinhas no mapa.</div>
+        <div class="alert alert--info rv-small hidden" id="group-note"></div>
         <div id="closed-notice" class="alert alert--info hidden">
           <span id="closed-text"></span>
           <a class="btn btn--whatsapp" id="closed-whatsapp" href="#" target="_blank" rel="noopener" style="margin-top:10px;">Falar no WhatsApp</a>
@@ -377,7 +381,6 @@
           <details class="rv-faq__item"><summary>Como funciona a consumação?</summary><div class="rv-faq__a"><p>Durante a noite servimos os pratos e bebidas do nosso cardápio, abatidos da consumação da mesa.</p></div></details>
           <details class="rv-faq__item"><summary>Como faço o pagamento?</summary><div class="rv-faq__a"><p>Pix: 8% de desconto sobre o valor final.</p><p>Cartão de débito ou crédito: pagamento presencial, no restaurante ou na própria noite. Você paga na maquininha, com toda a segurança, sem links e sem risco de golpe.</p><p>A mesa fica garantida com o pagamento do sinal de 30% em até 48 horas. Sem o sinal, a pré-reserva expira e a mesa volta a ficar livre.</p><p>O saldo pode ser pago até 20/12/2026.</p></div></details>
           <details class="rv-faq__item"><summary>Posso levar crianças?</summary><div class="rv-faq__a"><ul><li>Crianças de colo não pagam e não contam para o mínimo da mesa.</li><li>Crianças até 11 anos têm R$&nbsp;100,00 de desconto cada.</li></ul></div></details>
-          <details class="rv-faq__item"><summary>Somos um grupo grande. Como fazemos?</summary><div class="rv-faq__a"><p>Grupo maior que o máximo da mesa? Faça mais de uma reserva e escolha mesas vizinhas no mapa.</p></div></details>
           <details class="rv-faq__item"><summary>Quais são as regras e o cancelamento?</summary><div class="rv-faq__a"><ul><li>Reembolso integral se a desistência for comunicada por escrito em até 7 dias da contratação. Depois disso, não há reembolso, mas você pode indicar outras pessoas para usar a mesa. Nenhum reembolso após 25/12/2026.</li><li>A consumação vale só na noite do evento, sem devolução em dinheiro nem uso posterior.</li><li>Proibidos fogos e pirotecnia. Não é permitido trazer alimentos e bebidas, exceto champanhe e espumante. Rolha de destilado: R$ 50 por garrafa.</li><li>Pessoas além do contratado estão sujeitas a aceite e cobrança proporcional.</li></ul></div></details>
         </div>
         <button type="button" class="rv-link js-open-terms">Ler os termos completos →</button>
@@ -391,15 +394,15 @@
         <img src="https://www.sirfisher.com.br/assets/img/pordosol-800.jpg" width="800" height="534" loading="lazy" alt="" />
       </picture>
       <div class="container rv-final__content">
-        <h2 class="rv-h2" id="final-title">A próxima virada começa aqui</h2>
-        <p id="final-subtitle">Escolha sua mesa, faça a pré-reserva e garanta o lugar com o sinal no Pix.</p>
-        <a href="#mapa" class="btn rv-cta">Escolher minha mesa</a>
-        <p><a id="final-whatsapp" href="#" target="_blank" rel="noopener">Prefere conversar? Fale com a gente no WhatsApp</a></p>
+        <h2 class="rv-h2" id="final-title">Já reservou sua mesa?</h2>
+        <p id="final-subtitle">Confira o horário, o endereço e o que está incluso na sua reserva.</p>
+        <a href="#evento" class="btn rv-cta" id="final-cta">Ver detalhes da festa</a>
+        <p><a id="final-whatsapp" href="https://wa.me/5585988544274" target="_blank" rel="noopener">Prefere conversar? Fale com a gente no WhatsApp</a></p>
       </div>
     </section>
   </main>
 
-  <a href="#mapa" class="rv-sticky" id="sticky-cta" aria-hidden="true" tabindex="-1">Escolher minha mesa</a>
+  <a href="#mapa" class="rv-sticky" id="sticky-cta" aria-hidden="true" tabindex="-1">Ver mapa das mesas</a>
 
   <dialog id="terms-dialog" class="rv-dialog">
     <div class="rv-dialog__head">
@@ -411,11 +414,11 @@
 
   <footer class="site-footer container">
     <p><strong>Sir Fisher</strong> · Réveillon</p>
-    <p>Dúvidas? <a id="footer-whatsapp" href="#" target="_blank" rel="noopener">Fale conosco pelo WhatsApp</a></p>
+    <p>Dúvidas? <a id="footer-whatsapp" href="https://wa.me/5585988544274" target="_blank" rel="noopener">Fale conosco pelo WhatsApp</a></p>
     <p><a href="https://www.sirfisher.com.br/privacidade/" target="_blank" rel="noopener">Aviso de Privacidade</a></p>
   </footer>
 
-  <script type="module" src="./assets/js/reveillon.js?v=20261216b"></script>
+  <script type="module" src="./assets/js/reveillon.js?v=20261228a"></script>
   <script>
     (function () {
       var s = document.createElement('script');

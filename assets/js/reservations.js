@@ -29,8 +29,6 @@ let settings = null;
 let selectedTime = null;
 let currentSlots = [];
 let availabilityVersion = 0;
-let eventTimer;
-let refreshEventNotice;
 
 // Mensagens de erro por código: ver STRINGS em i18n.js.
 const friendlyMessage = (error) => friendlyError(error);
@@ -114,8 +112,6 @@ async function init() {
     // Invalida a escolha anterior no mesmo evento, antes de aguardar o debounce.
     // Assim um envio rapido usa apenas horarios da data e do grupo atuais.
     availabilityVersion += 1;
-    clearTimeout(eventTimer);
-    refreshEventNotice = null;
     selectedTime = null;
     currentSlots = [];
     slotsContainer.innerHTML = `<p class="hint">${t('slotsHint')}</p>`;
@@ -125,8 +121,6 @@ async function init() {
   dateInput.addEventListener('input', refreshAvailability);
   // O seletor nativo de data do Safari/iOS confirma a escolha via `change`.
   dateInput.addEventListener('change', refreshAvailability);
-  document.addEventListener('visibilitychange', showEventOnReturn);
-  window.addEventListener('online', showEventOnReturn);
   // O campo nativo mostra dd/mm ou mm/dd conforme o navegador: a data por
   // extenso logo abaixo tira a dúvida de quem reserva do exterior.
   const showReadableDate = () => {
@@ -137,43 +131,6 @@ async function init() {
 
   form.addEventListener('submit', handleSubmit);
   if (dateInput.value === '2026-12-31') refreshAvailability();
-}
-
-function showEventOnReturn() {
-  if (!document.hidden) refreshEventNotice?.();
-}
-
-// Atualiza só o aviso. O link conserva o foco e a medição da data ocorre uma vez.
-function watchReveillon(version, fallback, en) {
-  const text = slotsContainer.querySelector('p');
-  let seq = 0;
-  async function update() {
-    clearTimeout(eventTimer);
-    if (document.hidden || version !== availabilityVersion) return;
-    const request = ++seq;
-    let data;
-    try {
-      const { fetchReveillon } = await import('./reveillonAvailability.js?v=20261229a');
-      data = await fetchReveillon('reveillon-2027');
-    } catch { /* Em caso de falha, mantenha o link sem afirmar disponibilidade. */ }
-    if (request !== seq || version !== availabilityVersion || dateInput.value !== '2026-12-31') return;
-
-    let message = fallback;
-    const ended = data && Date.parse(data.event.ends_at) <= Date.now();
-    if (ended) {
-      message = en ? 'The event has ended.' : 'A festa já terminou.';
-    } else if (data?.soldOut) {
-      message = en ? "New Year's Eve is sold out. Any tables released will appear on the map."
-        : 'As mesas do Réveillon estão esgotadas. Se uma mesa for liberada, ela aparecerá no mapa.';
-    } else if (data?.event.sales_open && data.tables.some((tb) => tb.state === 'livre')) {
-      message = en ? "See available tables on the New Year's Eve map."
-        : 'Confira as mesas livres no mapa do Réveillon.';
-    }
-    if (text.textContent !== message) text.textContent = message;
-    if (!ended) eventTimer = setTimeout(update, 20000);
-  }
-  refreshEventNotice = update;
-  update();
 }
 
 function checkPartySizeOverflow() {
@@ -205,13 +162,11 @@ async function handleAvailabilityInputs() {
   if (dateInput.value === '2026-12-31') {
     whatsappCta.classList.add('hidden');
     const en = LANG === 'en';
-    const fallback = en ? "Check the New Year's Eve table map for availability." : 'Consulte o mapa de mesas do Réveillon.';
     renderSpecialDateNotice({
-      message: fallback,
-      url: './reveillon.html?evento=reveillon-2027',
-      cta: en ? 'View event and table map' : 'Ver a festa e o mapa de mesas',
+      message: en ? "Check the New Year's Eve table map for availability." : 'Consulte o mapa de mesas do Réveillon.',
+      url: './reveillon.html?evento=reveillon-2027#mapa',
+      cta: en ? 'View the table map' : 'Ver o mapa de mesas',
     });
-    watchReveillon(version, fallback, en);
     return;
   }
 

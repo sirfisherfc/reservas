@@ -11,6 +11,7 @@ STUB = """
 const params = new URLSearchParams(location.search);
 window.states = params.has('offline') ? null : ['reservada', 'reservada', 'bloqueada'];
 window.calls = 0;
+window.stateCalls = 0;
 window.due = params.get('due') || '2026-12-20';
 window.salesOpen = true;
 window.endsAt = '2027-01-01T05:00:00Z';
@@ -18,10 +19,11 @@ window.ga4 = true;
 export const supabase = {
   from(table) { return {select(){return {async eq(){
     if (table !== 'rv_table_state') return {data:[]};
+    window.stateCalls++;
     if (window.failState) throw Error('Sem confirmação');
     return {data:window.states.map((state,i)=>({table_id:i+1,state}))};
   }}}} },
-  channel(){return {on(_,__,cb){window.notify=cb;return this},subscribe(cb){cb('SUBSCRIBED')}}},
+  channel(){return {on(_,__,cb){window.notify=cb;return this},subscribe(cb){window.statusChange=cb;cb('SUBSCRIBED')}}},
   async rpc(name){
     if (name === 'rv_simulate') return {data:{valid:true,price:{},after_deposit:{},
       hold_expires_at_preview:'2026-12-30T15:00:00Z',balance_due_date:window.due,deposit_pct:30}};
@@ -73,14 +75,40 @@ def run():
             banner = page.locator('#map-sold-out')
             title = page.locator('#hero-title')
             event = page.locator('#event-jsonld')
+            refresh = page.get_by_role('button', name='Atualizar mapa')
+
+            def check_idle():
+                before = page.evaluate('[calls,stateCalls]')
+                page.clock.fast_forward(65000)
+                assert page.evaluate('[calls,stateCalls]') == before, 'Consulta periódica inesperada'
+
             page.goto(base + '/reveillon.html?offline')
             expect(page.locator('#load-error')).to_be_visible()
             expect(title).to_have_text('Mapa das mesas')
             expect(banner).to_be_hidden()
             page.evaluate("states=['livre']")
-            page.clock.fast_forward(21000)
+            check_idle()
+            expect(page.locator('#load-error')).to_be_visible()
+            refresh.click()
             expect(title).to_have_text('Festa')
             expect(page.locator('.rv-table--livre')).to_have_count(1)
+            check_idle()
+
+            # A perda da conexão em tempo real não cria uma sequência de consultas.
+            page.evaluate("statusChange('CHANNEL_ERROR'); states=['reservada']")
+            expect(page.locator('#map-status')).to_contain_text('tempo real parou')
+            check_idle()
+            expect(banner).to_be_hidden()
+            before = page.evaluate('calls')
+            refresh.click()
+            expect(banner).to_be_visible()
+            assert page.evaluate('calls') == before + 1
+            for status in ('CLOSED', 'TIMED_OUT'):
+                page.evaluate(f"statusChange('{status}')")
+                check_idle()
+            page.evaluate("states=['livre']; statusChange('SUBSCRIBED')")
+            expect(banner).to_be_hidden()
+            expect(page.locator('#map-status')).to_be_empty()
 
             # A própria data de vencimento ainda vale, inclusive no fim do dia em Fortaleza.
             page.goto(base + '/reveillon.html?due=2026-12-28')
@@ -141,7 +169,9 @@ def run():
             expect(page.locator('#mesa')).to_be_hidden()
             expect(page.locator('#hero-availability')).to_be_hidden()
             assert 'InStock' not in event.text_content()
-            page.evaluate("states=['livre']; window.dispatchEvent(new Event('online'))")
+            check_idle()
+            page.evaluate("states=['livre']")
+            refresh.click()
             expect(page.locator('#mesa')).to_be_visible()
             page.evaluate("states[0]='reservada'; notify()")
             expect(banner).to_be_visible()
@@ -153,7 +183,9 @@ def run():
             assert 'SoldOut' not in event.text_content()
             expect(page.locator('#types-cards')).not_to_contain_text('Esgotadas')
             page.evaluate("failState=false")
-            page.clock.fast_forward(21000)
+            check_idle()
+            expect(page.locator('#map-status')).to_contain_text('Atualize o mapa')
+            refresh.click()
             expect(banner).to_be_visible()
             for state in ("['negociacao','reservada']", "['bloqueada','bloqueada']", '[]', 'null'):
                 page.evaluate(f'window.states={state}; notify()')
@@ -179,35 +211,29 @@ def run():
             expect(page.locator('#my-booking-link')).to_contain_text('TESTE')
             expect(page.locator('#sucesso')).to_be_visible()
             expect(banner).to_be_visible()
-            for lang, sold, free, neutral in [('pt', 'esgotadas', 'mesas livres', 'Consulte o mapa'),
-                                              ('en', 'sold out', 'available tables', 'Check the New')]:
+            for lang, neutral in [('pt', 'Consulte o mapa de mesas do Réveillon.'),
+                                  ('en', "Check the New Year's Eve table map for availability.")]:
                 page.goto(base + '/?lang=' + lang)
                 page.locator('#date[min]').wait_for()
                 page.locator('#party_size').fill('12')
                 page.locator('#date').fill('2026-12-31')
                 slots = page.locator('#slots-container')
-                expect(slots).to_contain_text(sold)
+                expect(slots.locator('p')).to_have_text(neutral)
+                expect(slots.locator('a')).to_have_attribute('href', './reveillon.html?evento=reveillon-2027#mapa')
                 expect(page.locator('#submit-btn')).to_be_disabled()
                 slots.locator('a').focus()
-                page.evaluate("states[0]='livre'")
-                page.clock.fast_forward(21000)
-                expect(slots).to_contain_text(free)
-                expect(slots.locator('a')).to_be_focused()
-                page.evaluate("states[0]='reservada'")
-                page.clock.fast_forward(21000)
-                expect(slots).to_contain_text(sold)
-                page.evaluate("states=null")
-                page.clock.fast_forward(21000)
-                expect(slots).to_contain_text(neutral)
                 page.evaluate("states=['livre']; document.dispatchEvent(new Event('visibilitychange'))")
-                expect(slots).to_contain_text(free)
+                page.evaluate("window.dispatchEvent(new Event('online'))")
+                check_idle()
+                expect(slots.locator('p')).to_have_text(neutral)
+                expect(slots.locator('a')).to_be_focused()
+                page.evaluate("states=null")
                 page.locator('#party_size').fill('2')
-                expect(slots).to_contain_text(free)
+                expect(slots.locator('p')).to_have_text(neutral)
+                check_idle()
                 page.locator('#date').fill('')
-                previous = page.evaluate('calls')
-                page.clock.fast_forward(45000)
-                expect(slots).not_to_contain_text(free)
-                assert page.evaluate('calls') == previous
+                expect(slots).not_to_contain_text(neutral)
+                assert page.evaluate('[calls,stateCalls]') == [0, 0]
             assert not errors, errors
             browser.close()
             print('REVEILLON_MAPA_DISPONIBILIDADE_E_AVISOS_OK')

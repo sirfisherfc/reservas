@@ -120,7 +120,7 @@
 
   <main class="rv-main">
     <div id="load-error" class="container hidden">
-      <div class="alert alert--danger">A consulta das mesas falhou. Vamos tentar de novo em instantes.</div>
+      <div class="alert alert--danger">A consulta das mesas falhou. <a href="#mapa">Tente atualizar o mapa.</a></div>
     </div>
 
     <!-- A noite: 4 momentos. Títulos e textos editáveis em Configurar → Textos (moments). -->
@@ -241,6 +241,10 @@
           <button type="button" id="map-toggle" aria-controls="map-sold-out" hidden>Ver os números das mesas</button>
         </div>
         <p class="hint text-center" id="map-hint">Ative o JavaScript para consultar o mapa atualizado.</p>
+        <div class="text-center">
+          <p id="map-status" class="hint" role="status"></p>
+          <button type="button" class="btn btn--outline btn--sm" id="map-refresh" hidden>Atualizar mapa</button>
+        </div>
         <p class="text-center hidden" id="my-booking"><a href="#sucesso" id="my-booking-link">Ver minha pré-reserva</a></p>
         <div class="alert alert--info rv-small hidden" id="group-note"></div>
         <div id="closed-notice" class="alert alert--info hidden">
@@ -419,7 +423,7 @@
     <p><a href="https://www.sirfisher.com.br/privacidade/" target="_blank" rel="noopener">Aviso de Privacidade</a></p>
   </footer>
 
-  <script type="module" src="./assets/js/reveillon.js?v=20261229a"></script>
+  <script type="module" src="./assets/js/reveillon.js?v=20261229b"></script>
   <script>
     (function () {
       var s = document.createElement('script');

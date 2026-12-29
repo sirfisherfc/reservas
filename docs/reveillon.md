@@ -43,8 +43,8 @@ Topo com foto → **A noite** (4 fotos com legenda) → **Incluso** → **As mes
 - Com vendas abertas e mesas livres, o topo informa quantas restam quando 40% ou mais das mesas já saíram.
 - A faixa **ESGOTADO** aparece no mapa até o fim da festa quando há pelo menos uma mesa à venda e todas as mesas oferecidas pela casa estão reservadas. A função pública `rv_public_event` mostra os bloqueios como reservas. Por isso, `assets/js/reveillonAvailability.js` confere os estados em `rv_table_state`, descarta os bloqueios e exige confirmação de cada mesa ativa. Um mapa vazio, inteiramente bloqueado, com negociação pendente ou sem confirmação mantém a faixa oculta.
 - Para ver os números, toque na faixa ou em **Ver os números das mesas**. A faixa passa para a área de areia. O mesmo acontece ao usar o zoom ou navegar pelas mesas com o teclado. Toque na faixa outra vez para trazê-la de volta ao centro.
-- Quando a casa libera ou reserva uma mesa, o mapa recebe a alteração em tempo real. Se a conexão cair, a página tenta consultar as mesas novamente a cada 20 segundos. O formulário da reserva comum, em português ou inglês, atualiza o aviso de 31/12/2026 a cada 20 segundos enquanto a aba estiver visível e ao voltar para a aba. Ao mudar de data, o formulário deixa de consultar a festa.
-- O título e a descrição das prévias de compartilhamento indicam o mapa. A página só anuncia disponibilidade depois da consulta. Se a consulta falhar, ela retira os avisos anteriores e tenta de novo. Para marcar um tipo de mesa como esgotado nos cartões ou nas ofertas do evento, a página confere se a casa ofereceu pelo menos uma mesa daquele tipo e se todas as oferecidas estão reservadas.
+- Quando a casa libera ou reserva uma mesa, o mapa recebe a alteração em tempo real. O cliente também pode tocar em **Atualizar mapa**. A página consulta novamente ao recuperar a conexão ou voltar para a aba. Se a conexão cair, o mapa oferece a atualização manual e aguarda a reconexão. A página só consulta as mesas em resposta a essas ações e aos eventos de reserva, sem consultas periódicas.
+- O título e a descrição das prévias de compartilhamento indicam o mapa. A página só anuncia disponibilidade depois da consulta. Se a consulta falhar, ela retira os avisos anteriores e orienta o cliente a atualizar o mapa. Para marcar um tipo de mesa como esgotado nos cartões ou nas ofertas do evento, a página confere se a casa ofereceu pelo menos uma mesa daquele tipo e se todas as oferecidas estão reservadas.
 - Se o prazo original do saldo já passou, a simulação e a pergunta sobre pagamento mostram a data anterior e orientam a confirmar o pagamento pelo WhatsApp antes de fazer nova pré-reserva. A equipe continua responsável pelos prazos. Quem já reservou pode consultar os detalhes da festa e a pré-reserva salva no aparelho durante o prazo do sinal.
 - Com GA4 ativo na edição, `reveillon_sold_out_view` registra uma visualização do aviso por carregamento da página do evento. Uma mesma pessoa pode gerar várias visitas. A medição não transmite dados da reserva.
 - Rode `python -B tools/reveillon_availability_browser_test.py` para simular mudanças de disponibilidade e falhas locais, sem criar reservas.
@@ -210,7 +210,7 @@ Estão preparadas no site (GA4 `reveillon_prebooking`, Meta `Lead` com `eventID 
 
 ## Reserva comum em 31/12
 
-A data 31/12/2026 está em `blocked_dates`. Quem escolher esse dia na reserva comum vê uma mensagem com o botão **Ver mesas do Réveillon**, que vem de `restaurant_settings.special_date_notices`. Os outros dias não mudaram.
+A data 31/12/2026 está em `blocked_dates`. Quem escolher esse dia na reserva comum vê um aviso fixo em português ou inglês com o botão **Ver o mapa de mesas**. O texto e o link ficam em `assets/js/reservations.js`. Só a página do mapa consulta a disponibilidade do Réveillon. As demais datas especiais continuam usando `restaurant_settings.special_date_notices`.
 
 ## Parte técnica
 

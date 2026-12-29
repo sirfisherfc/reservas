@@ -2,7 +2,7 @@
 // Tudo o que é preço, prazo, regra ou texto de negócio vem de rv_public_event
 // e rv_simulate; o cálculo é sempre do banco (rv_calc_price), nunca daqui.
 import { supabase } from './supabaseClient.js';
-import { fetchReveillon } from './reveillonAvailability.js?v=20261229a';
+import { fetchReveillon } from './reveillonAvailability.js?v=20261229b';
 import { qs, qsa, maskPhone, setLoading, showToast, debounce, todayISO } from './utils.js?v=20261007';
 import { initAttribution, reservationAttribution, initOpenAIAdsPixel } from './attribution.js?v=20261216b';
 import {
@@ -19,16 +19,16 @@ let counts = { adults: 0, children: 0, infants: 0 };
 let lastSim = null;
 let simSeq = 0;
 let justBookedTableId = null;
-let pollTimer = null;
 let measuredSoldOut = false;
 let endTimer;
 let loadSeq = 0;
-let retryTimer;
 let initialized = false;
+let realtimePaused = false;
 
 const svg = qs('#rv-map');
 const ribbon = qs('#map-sold-out');
 const mapToggle = qs('#map-toggle');
+const mapRefresh = qs('#map-refresh');
 const originalTitle = document.title;
 const originalEvent = qs('#event-jsonld').textContent;
 const originalTypes = qs('#types-cards').innerHTML;
@@ -68,10 +68,10 @@ function showMapError() {
     .forEach((node) => node.classList.add('hidden'));
   svg.replaceChildren();
   setText('#hero-title', 'Mapa das mesas');
-  setText('#hero-subtitle', 'Estamos consultando a disponibilidade.');
+  setText('#hero-subtitle', 'Atualize o mapa para consultar a disponibilidade.');
   setText('#hero-availability', '');
   setText('#map-title', 'Mapa das mesas');
-  setText('#map-hint', 'A consulta das mesas falhou. Vamos tentar de novo em instantes.');
+  setText('#map-hint', 'A consulta das mesas falhou. Confira sua conexão e atualize o mapa.');
   setText('#hero-cta', 'Ver mapa das mesas');
   setText('#sticky-cta', 'Ver mapa das mesas');
   setText('#final-title', 'Detalhes da festa');
@@ -80,23 +80,35 @@ function showMapError() {
   qs('#final-cta').href = '#evento';
 }
 
+function showConnectionStatus() {
+  if (!qs('#load-error').classList.contains('hidden')) {
+    setText('#map-status', '');
+  } else if (realtimePaused) {
+    setText('#map-status', 'A atualização em tempo real parou. Use o botão abaixo para consultar as mesas.');
+  } else {
+    setText('#map-status', data?.unconfirmed ? 'Algumas mesas ainda precisam de confirmação. Atualize o mapa.' : '');
+  }
+}
+
 async function load() {
   const seq = ++loadSeq;
-  clearTimeout(retryTimer);
+  mapRefresh.disabled = true;
   let result;
   try {
     result = await fetchReveillon(slug);
   } catch { /* Avisa abaixo se a conexão cair. */ }
   if (seq !== loadSeq) return false;
+  mapRefresh.hidden = false;
+  mapRefresh.disabled = false;
   if (!result) {
     showMapError();
-    retryTimer = setTimeout(refreshVisible, 20000);
+    showConnectionStatus();
     return false;
   }
   data = result;
-  if (data.retryStates) retryTimer = setTimeout(refreshVisible, 20000);
   qs('#load-error').classList.add('hidden');
   qs('.rv-map-frame').classList.remove('hidden');
+  showConnectionStatus();
   vars = eventTextVars(data.event);
   return true;
 }
@@ -756,8 +768,8 @@ qs('#terms-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (evt) => { if (evt.target === dialog) dialog.close(); });
 
 // -------------------------------------------------------------------------
-// Atualização automática: Realtime em rv_table_state; polling de 20s se o
-// Realtime não conectar.
+// O mapa recebe mudanças via Realtime. Se a conexão cair, o visitante
+// pode consultar de novo no botão sem depender de consultas periódicas.
 // -------------------------------------------------------------------------
 async function refresh(full = false) {
   if (!(await load())) return;
@@ -790,37 +802,31 @@ async function refresh(full = false) {
     subscribe();
   }
 }
-const refreshDebounced = debounce(() => refresh(), 400);
+const refreshDebounced = debounce(refreshVisible, 400);
 
 function refreshVisible() {
   if (!document.hidden) refresh();
 }
 
-function startPolling() {
-  if (pollTimer) return;
-  pollTimer = setInterval(refreshVisible, 20000);
-}
-
-function stopPolling() {
-  clearInterval(pollTimer);
-  pollTimer = null;
-}
-
 function subscribe() {
-  startPolling(); // até o Realtime confirmar
   supabase
     .channel('rv-table-state')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'rv_table_state' }, refreshDebounced)
     .subscribe((status) => {
       if (status === 'SUBSCRIBED') {
-        stopPolling();
+        realtimePaused = false;
+        showConnectionStatus();
         refreshVisible(); // Recupera uma eventual mudança ocorrida durante a conexão.
-      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') startPolling();
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        realtimePaused = true;
+        showConnectionStatus();
+      }
     });
 }
 
 function init() {
   initAttribution();
+  mapRefresh.addEventListener('click', () => refresh());
   document.addEventListener('visibilitychange', refreshVisible);
   window.addEventListener('online', refreshVisible);
   refresh();

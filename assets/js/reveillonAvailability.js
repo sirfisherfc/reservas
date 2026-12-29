@@ -1,4 +1,4 @@
-// Consulta pública usada no mapa do Réveillon e no aviso da reserva comum.
+// Consulta pública exclusiva do mapa do Réveillon.
 import { supabase } from './supabaseClient.js';
 
 export async function fetchReveillon(slug) {
@@ -13,13 +13,13 @@ export async function fetchReveillon(slug) {
   const allReserved = (rows) => rows.length > 0 && rows.every((tb) => tb.state === 'reservada');
   const candidates = data.types.filter((ty) => allReserved(active.filter((tb) => tb.type_id === ty.id)));
   let soldOut = false;
-  let retryStates = candidates.length > 0;
+  let unconfirmed = candidates.length > 0;
   if (candidates.length) {
     try {
       const result = await supabase.from('rv_table_state').select('table_id,state').eq('event_id', data.event.id);
       if (!result.error && result.data) {
         const states = new Map(result.data.map((row) => [row.table_id, row.state]));
-        retryStates = active.some((tb) => tb.state === 'reservada'
+        unconfirmed = active.some((tb) => tb.state === 'reservada'
           && !['reservada', 'bloqueada'].includes(states.get(tb.id)));
         const confirmed = (rows) => {
           const offered = rows.map((tb) => states.get(tb.id)).filter((state) => state !== 'bloqueada');
@@ -32,5 +32,5 @@ export async function fetchReveillon(slug) {
       }
     } catch { /* Uma atualização posterior pode confirmar a lotação. */ }
   }
-  return { ...data, soldOut, soldOutTypes, retryStates };
+  return { ...data, soldOut, soldOutTypes, unconfirmed };
 }

@@ -46,7 +46,7 @@ Atualizado em 30/09/2026 (página indexável movida para o www). Este documento 
 | Painel | `admin/reveillon.html`, `assets/js/adminReveillon.js`, `assets/css/admin-reveillon.css` |
 | Compartilhado | `assets/js/reveillonCommon.js` (formatação e desenho do mapa SVG), `assets/css/reveillon-map.css` |
 | E-mails | `supabase/functions/send-notifications/index.ts` (ramo `rv_*`) |
-| Integração com a reserva comum | 31/12 em `blocked_dates` + `restaurant_settings.special_date_notices` + trecho em `assets/js/reservations.js` |
+| Integração com a reserva comum | 31/12 em `blocked_dates` e link fixo para o mapa em `assets/js/reservations.js` |
 
 Peças-chave do banco:
 - `rv_calc_price`: a única função de preço, usada por simulação, criação e painel.
@@ -137,7 +137,7 @@ Peças-chave do banco:
 
 **Manutenção (a cada troca de lote, esgotamento ou edição):**
 1. Troca de lote ou de desconto do Pix: atualizar no `reveillon.html` os preços do JSON-LD e dos fallbacks (cartões e FAQ); subir o `?v=` só se CSS ou JS mudarem. **E também em `site/reveillon/index.html`**: tabela de valores, lista de consumação, quadro do Pix ("Valores do 2º lote"), FAQ visível, `FAQPage`, `offers` do `Event` (preço e `validFrom`) e a meta description ("a partir de R$ 900"). Para trocar de lote pelo banco, criar o novo e desativar o anterior na mesma transação, conferindo `rv_current_lot` antes e depois (feito assim em 17/11/2026).
-2. Ao reservar ou liberar a última mesa, conferir o mapa e o aviso de 31/12 na reserva comum, em português e inglês. Conferir também as chamadas do site institucional. A situação das mesas vem do mapa. Manter os textos fixos e as prévias de links sem declaração de lotação.
+2. Ao reservar ou liberar a última mesa, conferir o mapa e revisar as chamadas do site institucional. A reserva comum mantém o link para o mapa em português e inglês, sem consultar a lotação. O mapa usa Realtime e oferece **Atualizar mapa** quando a conexão cai. Manter as prévias de links sem declaração de lotação.
 3. Depois de 01/01/2027: em `site/reveillon/` e em `reveillon.html`, trocar o texto para "Réveillon 2027 encerrado · lista de interesse para 2028" e manter a URL (não apagar a página); tirar o JSON-LD `Event` ou atualizar para a edição seguinte assim que as datas estiverem definidas.
 4. Nova edição: mesmas URLs (`/reveillon/` indexável e `reveillon.html` de venda), novo `rv_events` e revisão de title, description, JSON-LD e fallbacks nas duas.
 

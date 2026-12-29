@@ -125,7 +125,7 @@ Peças-chave do banco:
 - Texto de abertura (`#intro`), montado do banco (data, horário, endereço).
 - O HTML traz **fallback estático** de tudo que o JS preenche (hero, incluso, data/local, cartões de mesa com preços, FAQ). Serve para quem não roda JS e para a primeira leitura do Google; o JS reescreve com o banco.
 - FAQ ganhou "O valor é por pessoa ou por mesa?" (montada de `rv_table_types`) e "Onde fica?".
-- JSON-LD `Event` no `<head>` (`#event-jsonld`); `syncEventJsonLd` reescreve `offers` com preço e `InStock`/`SoldOut` do banco a cada atualização do mapa.
+- O HTML inicial e as prévias de compartilhamento indicam o mapa sem afirmar disponibilidade. A cada consulta, `syncEventJsonLd` atualiza as ofertas do `Event` com preço e disponibilidade confirmada por tipo de mesa. Se a consulta falhar, a página volta ao texto inicial.
 - Fotos: a da pista leva "Foto do Réveillon 2025 no Sir Fisher"; a dos fogos, "Imagem ilustrativa (montagem sobre foto do local)". Tirar a legenda da montagem quando houver foto real.
 
 - **Desde 30/09/2026 a página indexável é `www.sirfisher.com.br/reveillon/`** (repo `site`, `reveillon/index.html`): conteúdo estático, JSON-LD `Event`, `FAQPage` e `BreadcrumbList`, no sitemap do www. O motivo: o www tem a autoridade do domínio, e a página do subdomínio estava "rastreada, mas não indexada". Os botões levam a `reveillon.html#mapa`, com `utm_content=pagina_reveillon*`.
@@ -137,7 +137,7 @@ Peças-chave do banco:
 
 **Manutenção (a cada troca de lote, esgotamento ou edição):**
 1. Troca de lote ou de desconto do Pix: atualizar no `reveillon.html` os preços do JSON-LD e dos fallbacks (cartões e FAQ); subir o `?v=` só se CSS ou JS mudarem. **E também em `site/reveillon/index.html`**: tabela de valores, lista de consumação, quadro do Pix ("Valores do 2º lote"), FAQ visível, `FAQPage`, `offers` do `Event` (preço e `validFrom`) e a meta description ("a partir de R$ 900"). Para trocar de lote pelo banco, criar o novo e desativar o anterior na mesma transação, conferindo `rv_current_lot` antes e depois (feito assim em 17/11/2026).
-2. Esgotou: no subdomínio o JS marca `SoldOut`. Em `site/reveillon/index.html`, trocar à mão as `offers` para `SoldOut` e ajustar os textos e botões.
+2. Ao reservar ou liberar a última mesa, conferir o mapa e o aviso de 31/12 na reserva comum, em português e inglês. Conferir também as chamadas do site institucional. A situação das mesas vem do mapa. Manter os textos fixos e as prévias de links sem declaração de lotação.
 3. Depois de 01/01/2027: em `site/reveillon/` e em `reveillon.html`, trocar o texto para "Réveillon 2027 encerrado · lista de interesse para 2028" e manter a URL (não apagar a página); tirar o JSON-LD `Event` ou atualizar para a edição seguinte assim que as datas estiverem definidas.
 4. Nova edição: mesmas URLs (`/reveillon/` indexável e `reveillon.html` de venda), novo `rv_events` e revisão de title, description, JSON-LD e fallbacks nas duas.
 

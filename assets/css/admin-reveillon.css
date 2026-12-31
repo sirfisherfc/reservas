@@ -257,3 +257,42 @@ th[aria-sort="descending"] .rv-sort::after { content: '▼'; opacity: 1; }
 .rv-door-notes div + div { margin-top: 4px; }
 .rv-door-notes.is-closed { display: none; }
 @media print { .rv-door-notes.is-closed { display: table-row; } }
+
+/* Folha da recepção. A impressão comum da portaria continua independente. */
+#reception-sheet { display: none; }
+@page reception { size: A4 portrait; margin: 12mm; }
+@media print {
+  body.printing-reception { page: reception; background: white; color: black; }
+  .printing-reception > :not(#reception-sheet) { display: none !important; }
+  .printing-reception #reception-sheet { display: block; font: 11pt/1.2 Arial, sans-serif; }
+  #reception-sheet header {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    border-bottom: 2pt solid;
+    padding-bottom: 3mm;
+    break-after: avoid;
+  }
+  #reception-sheet h1 { margin: 1mm 0 0; font-size: 21pt; }
+  #reception-sheet header span { font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; }
+  #reception-sheet table { min-width: 0; font-variant-numeric: tabular-nums; }
+  #reception-sheet tr { break-inside: avoid; }
+  #reception-sheet th, #reception-sheet td { padding: 1.4mm; border-bottom: .6pt solid #888; }
+  #reception-sheet th { height: 10mm; color: black; font-size: 9pt; border-bottom: 1pt solid; }
+  #reception-sheet td { height: 12mm; }
+  #reception-sheet td:first-child { font-weight: bold; font-size: 12pt; }
+  #reception-sheet td:first-child::before {
+    content: "";
+    display: inline-block;
+    width: 4mm;
+    height: 4mm;
+    border: 1pt solid;
+    vertical-align: middle;
+    margin-right: 2mm;
+  }
+  #reception-sheet td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+  #reception-sheet :is(th, td):nth-child(3) { text-align: center; }
+  #reception-sheet td:nth-child(4) { font-weight: bold; font-size: 10pt; }
+  #reception-sheet :is(th, td):last-child { text-align: right; }
+  #reception-sheet small { display: block; font-size: 10pt; font-weight: normal; }
+}

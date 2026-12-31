@@ -1,12 +1,10 @@
 // Painel do Réveillon (admin/reveillon.html) — pensado para o celular.
-// Admin: tudo. Operador: mapa (status, nome, pessoas, observações) e portaria,
-// SEM valores — e isso é garantido no banco: rv_staff_board / rv_door_list
-// não devolvem colunas financeiras para quem não é admin, e as tabelas com
-// valor não têm leitura para o operador.
+// O operador vê o mapa e o saldo na portaria. A lista com consumação usa
+// rv_admin_export e fica restrita ao administrador.
 import { supabase } from './supabaseClient.js';
 import { requireStaff, mountLayout } from './adminGuard.js';
 import { canDownloadConfirmation, loadReveillonConfirmation } from './reveillonConfirmation.js';
-import { qs, qsa, showToast, toCSV, downloadTextFile, maskPhoneBR, debounce } from './utils.js';
+import { qs, qsa, showToast, setLoading, toCSV, downloadTextFile, maskPhoneBR, debounce } from './utils.js';
 import {
   esc, money, pct, dateBR, dateTimeBR, timeBR, countdown, fillTemplate, bookingMessageVars,
   waHref, parseDbError, renderMap, stateLabel, centerMapScroll,
@@ -979,6 +977,7 @@ async function onDoorMark(ev) {
 // -------------------------------------------------------------------------
 function wireSummary() {
   qs('#export-csv')?.addEventListener('click', exportCSV);
+  qsa('[data-print-reception]').forEach((btn) => btn.addEventListener('click', printReception));
   qs('#list-status')?.addEventListener('change', renderList);
   qs('#list-search')?.addEventListener('input', renderList);
   qsa('#list-head [data-sort]').forEach((b) => b.addEventListener('click', () => {
@@ -987,6 +986,73 @@ function wireSummary() {
     try { localStorage.setItem(LIST_SORT_STORAGE, JSON.stringify(listSort)); } catch { /* sem armazenamento: vale só nesta visita */ }
     renderList();
   }));
+}
+
+// Atualiza a lista inteira, mesmo se houver uma busca ou um filtro na tela.
+async function printReception() {
+  if (!isAdmin) return;
+  const buttons = qsa('[data-print-reception]');
+  buttons.forEach((btn) => setLoading(btn, true, 'Preparando…'));
+  try {
+    const [bookings, door] = await Promise.all([
+      supabase.rpc('rv_admin_export', { p_slug: null }),
+      supabase.rpc('rv_door_list', { p_slug: null }),
+    ]);
+    if (bookings.error || door.error) {
+      showToast(rpcError(bookings.error || door.error), 'danger');
+      return;
+    }
+    const credits = new Map(bookings.data.filter((r) => ACTIVE.includes(r.status))
+      .map((r) => [r.codigo, r.consumacao]));
+    const rows = door.data;
+    if (rows.length !== credits.size || rows.some((r) => credits.get(r.public_code) == null)) {
+      showToast('Confira as reservas e tente imprimir de novo. Faltam dados da lista.', 'danger');
+      return;
+    }
+    if (!rows.length) { showToast('Nenhuma reserva ativa para imprimir.'); return; }
+    rows.sort((a, b) => a.table_label.localeCompare(b.table_label, 'pt-BR', { numeric: true }));
+    const sheet = qs('#reception-sheet');
+    sheet.innerHTML = receptionSheet(rows, credits);
+    document.body.classList.add('printing-reception');
+    window.addEventListener('afterprint', () => {
+      document.body.classList.remove('printing-reception');
+      sheet.replaceChildren();
+    }, { once: true });
+    window.print();
+  } catch {
+    showToast('Não foi possível preparar a lista. Tente imprimir de novo.', 'danger');
+  } finally {
+    buttons.forEach((btn) => setLoading(btn, false));
+  }
+}
+
+function receptionSheet(rows, credits) {
+  const people = rows.reduce((sum, r) => sum + Number(r.people), 0);
+  const infants = rows.reduce((sum, r) => sum + Number(r.infants || 0), 0);
+  const due = (r) => r.status !== 'quitada' && !r.door_received_at && Number(r.to_receive) > 0;
+  function balance(r) {
+    if (!due(r)) return '';
+    const pix = orPix(r.to_receive, r.to_receive_pix);
+    return pix ? `Cartão ${money(r.to_receive)}${pix}` : money(r.to_receive);
+  }
+  const pending = rows.filter(due).length;
+  const summary = [
+    rows.length === 1 ? '1 mesa' : `${rows.length} mesas`,
+    people === 1 ? '1 pessoa' : `${people} pessoas`,
+    infants ? `+ ${infants} de colo` : '',
+    pending ? (pending === 1 ? '1 pendência' : `${pending} pendências`) : '',
+  ].filter(Boolean).join(' · ');
+  return `<header><div><span>Sir Fisher Praia · ${esc(board?.event.name || 'Réveillon')}</span>
+      <h1>Recepção</h1></div><strong>${summary}</strong></header>
+    <table>
+      <thead><tr><th>Mesa</th><th>Responsável</th><th>Pessoas</th><th>A receber</th><th>Consumação</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr>
+        <td>${esc(r.table_label)}</td><td>${esc(r.customer_name)}</td>
+        <td>${Number(r.people)}${r.infants ? `<small>+ ${Number(r.infants)} colo</small>` : ''}</td>
+        <td>${balance(r)}</td>
+        <td>${money(credits.get(r.public_code))}</td>
+      </tr>`).join('')}</tbody>
+    </table>`;
 }
 
 function readListSort() {

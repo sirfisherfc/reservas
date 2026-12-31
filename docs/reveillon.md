@@ -164,7 +164,13 @@ Toque numa mesa livre → **Bloquear mesa** (ex.: patrocinador). No site ela apa
 
 ### Portaria
 
-A aba **Portaria** lista as mesas com reserva: responsável, pessoas e observações, **sem valores**. Tem busca, **Imprimir** (com coluna "Chegou" para marcar à mão) e CSV.
+A aba **Portaria** mostra o responsável, a quantidade de pessoas, as observações e o saldo a receber. Use **Imprimir** para levar as observações e a coluna "Chegou" ou **CSV** para baixar a planilha.
+
+### Lista da recepção (só admin)
+
+Em **Resumo → Reservas** ou **Portaria**, toque em **Imprimir para recepção**. O painel consulta todas as reservas ativas, mesmo com filtros na tela, e abre a impressão em A4. Marque a chegada no quadrinho ao lado da mesa. A folha mostra o responsável, a quantidade de pessoas e a consumação total da reserva, com o crédito das cadeiras extras. Crianças de colo aparecem à parte.
+
+A coluna **A receber** mostra o saldo no cartão e a opção no Pix quando há desconto. Fica vazia para reservas quitadas, sem saldo ou já marcadas como **Recebido** na portaria.
 
 ### Resumo e exportação (só admin)
 

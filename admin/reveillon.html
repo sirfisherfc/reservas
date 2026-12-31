@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="https://www.sirfisher.com.br/assets/img/favicon.png" />
   <link rel="stylesheet" href="../assets/css/admin.css" />
   <link rel="stylesheet" href="../assets/css/reveillon-map.css" />
-  <link rel="stylesheet" href="../assets/css/admin-reveillon.css?v=20261208-portaria-obs" />
+  <link rel="stylesheet" href="../assets/css/admin-reveillon.css?v=20261231-recepcao" />
 </head>
 <body>
   <div class="app-shell">
@@ -63,6 +63,7 @@
         <div class="rv-toolbar no-print">
           <input type="search" id="door-search" placeholder="Buscar nome ou mesa" />
           <button class="btn btn--outline rv-btn" type="button" id="door-print">Imprimir</button>
+          <button class="btn btn--success rv-btn" type="button" data-admin data-print-reception>Imprimir para recepção</button>
           <button class="btn btn--outline rv-btn" type="button" id="door-csv">CSV</button>
         </div>
         <div class="print-only rv-print-head" id="door-print-head"></div>
@@ -88,6 +89,7 @@
         <div class="card">
           <div class="rv-toolbar">
             <h2 class="section-title" style="margin:0;">Reservas</h2>
+            <button class="btn btn--success rv-btn" type="button" data-admin data-print-reception>Imprimir para recepção</button>
             <select id="list-status">
               <option value="ativas">Ativas</option>
               <option value="">Todas</option>
@@ -119,7 +121,8 @@
   </div>
 
   <div id="sheet-mount"></div>
+  <section id="reception-sheet"></section>
 
-  <script type="module" src="../assets/js/adminReveillon.js?v=20261217-pdf-cliente"></script>
+  <script type="module" src="../assets/js/adminReveillon.js?v=20261231-recepcao"></script>
 </body>
 </html>

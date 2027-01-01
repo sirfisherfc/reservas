@@ -19,6 +19,12 @@
         <span class="text-soft" id="sync-status"></span>
       </div>
 
+      <div id="archive-notice" class="alert alert--info no-print hidden">
+        <strong>Eventos anteriores</strong>
+        <p>Esta edição terminou. Consulte as reservas, os pagamentos e as anotações da portaria.</p>
+        <label class="hidden" id="edition-picker">Edição <select id="edition-select"></select></label>
+      </div>
+
       <div class="rv-tabs" id="rv-tabs" role="tablist">
         <button class="rv-tab is-active" data-tab="mapa" type="button">Mapa</button>
         <button class="rv-tab" data-tab="portaria" type="button">Portaria</button>
@@ -66,6 +72,7 @@
           <button class="btn btn--success rv-btn" type="button" data-admin data-print-reception>Imprimir para recepção</button>
           <button class="btn btn--outline rv-btn" type="button" id="door-csv">CSV</button>
         </div>
+        <p class="text-soft hidden" id="archive-door">A portaria marcou os saldos recebidos na entrada. Essas marcações não confirmam presença nem alteram o financeiro.</p>
         <div class="print-only rv-print-head" id="door-print-head"></div>
         <div class="table-wrap">
           <table class="rv-door">
@@ -123,6 +130,6 @@
   <div id="sheet-mount"></div>
   <section id="reception-sheet"></section>
 
-  <script type="module" src="../assets/js/adminReveillon.js?v=20261231-recepcao"></script>
+  <script type="module" src="../assets/js/adminReveillon.js?v=20270101"></script>
 </body>
 </html>

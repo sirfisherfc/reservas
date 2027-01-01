@@ -3,10 +3,46 @@
 Módulo separado da reserva comum para vender as mesas da noite de 31/12. Ele substitui a planilha em que as mesas eram pintadas. A reserva comum dos outros dias continua igual: sem mesa atribuída e com confirmação automática.
 
 - **Página pública:** `reveillon.html` (ex.: `https://reservas.sirfisher.com.br/reveillon.html`)
-- **Painel:** `admin/reveillon.html`, no item **Réveillon** do menu do painel
+- **Painel:** `admin/reveillon.html`, no item **Réveillon** durante a edição. Depois do encerramento, use **Eventos anteriores**.
 - **Banco:** tabelas `rv_*` (arquivos `supabase/reveillon-*.sql`)
 
-## Como funciona, em uma frase por etapa
+## Histórico e próxima edição
+
+O Réveillon 2027 terminou em 01/01/2027 às 2h de Fortaleza. O portal público
+mostra o agradecimento e encaminha para as fotos no site, o cardápio ou a
+reserva comum. Isso vale para o endereço antigo com `?evento=reveillon-2027#mapa`.
+A visita a uma edição encerrada dispensa a consulta ao mapa e ao Supabase.
+
+Em **Eventos anteriores**, o administrador entra pelo resumo e pode consultar
+todas as reservas, inclusive canceladas e expiradas. O mapa mostra a posição
+das mesas. A portaria mostra as marcações de recebimento. Elas não comprovam
+presença nem lançam pagamentos. A aba **Configuração** conserva os dados para
+consulta. O painel mantém a exportação e oculta os controles de edição.
+
+O menu e o acesso direto ao histórico no painel ficam restritos ao administrador
+pela interface. Os papéis e permissões do banco continuam os mesmos. As consultas
+do painel mantêm a rotina existente de expiração das pré-reservas vencidas.
+Conserve `rv_events.active = true` na edição anterior, pois `rv_resolve_event`
+só localiza edições ativas. O início da festa fecha as pré-reservas públicas
+no banco. A equipe não precisa excluir dados nem reutilizar mesas de outro ano.
+
+Para preparar uma próxima edição confirmada, cadastre um novo evento com
+identificador próprio, termos, mapa, preços e vendas fechadas. Mantenha
+os registros anteriores. Acrescente o identificador e as datas de Fortaleza
+em `assets/js/reveillonEditions.js`, em ordem cronológica, com o fim igual
+a `rv_events.ends_at`. O portal admite uma edição em preparação ou em curso.
+A equipe pode configurar a festa antes de preencher `mapFrom`. Quando a casa
+definir a abertura, ajuste `mapFrom` para liberar o mapa na data combinada
+e confira as vendas no painel. O aviso da reserva comum usa a mesma data e
+o mesmo identificador. Revise o bloqueio da data no calendário, a página
+no site oficial, a foto e os textos de compartilhamento antes de publicar.
+A edição sai da navegação dos operadores ao terminar.
+
+Teste com `python -B tools/reveillon_archive_browser_test.py` e
+`python -B tools/reveillon_availability_browser_test.py`. Os testes simulam
+o portal com dados fictícios, inclusive na passagem de ano.
+
+## Como funciona durante as vendas
 
 1. O cliente escolhe uma mesa livre no mapa, informa quantas pessoas vão e vê o valor calculado na hora.
 2. Ao enviar, vira uma **pré-reserva**: a mesa fica "em negociação" por 48h (configurável) e o cliente recebe a chave Pix e o botão para mandar o comprovante pelo WhatsApp.
@@ -28,12 +64,12 @@ No celular, abra **Painel → Réveillon → Configurar**:
 1. **Evento, Pix e WhatsApp:** confira a data, o endereço, a chave Pix (já está o CNPJ 37.889.047/0001-68) e o WhatsApp. O titular do Pix é opcional.
 2. **Limite de cadeiras:** as 7 laterais (8 cadeiras cada) e as 9 centrais (4 cada) somam 92 cadeiras-base, mas o limite do evento é **96 pessoas nessas mesas** (campo "Limite de cadeiras (sem bistrô)" em Regras). A folga serve para cadeiras extras: a lateral aceita até 16 e a central até 8, desde que a soma geral não passe de 96. Os bistrôs ficam fora dessa conta. O banco confere o limite em toda criação, edição e troca de mesa, inclusive com duas reservas chegando ao mesmo tempo.
 3. **Regras de pagamento e prazos:** sinal (30%), desconto no Pix (5%), validade da pré-reserva (48h), aviso antes de expirar (12h), data do saldo (20/12/2026), desconto por criança (R$ 100) e idade (11 anos).
-4. **Lotes e preços:** o **Lote 1** vem com os preços combinados. Para criar o lote seguinte, toque em **+ Novo lote**. Ele copia os preços e nasce inativo; ajuste valores e vigência, ative-o e **só depois** desative o lote anterior. Vale o primeiro lote ativo, pela ordem, dentro da vigência: enquanto o anterior estiver ativo e sem fim, ele continua valendo. **Reservas já feitas mantêm o preço do lote em que foram criadas.** Desde 17/11/2026 vale o **Lote 2** (lateral R$ 3.200, central R$ 1.700, bistrô R$ 900, cadeira extra R$ 400, mesma consumação). A cada troca, atualize também os preços escritos nas páginas (ver o handoff, seção "Manutenção").
+4. **Lotes e preços:** o **Lote 1** vem com os preços combinados. Para criar o lote seguinte, toque em **+ Novo lote**. Ele copia os preços e nasce inativo; ajuste valores e vigência, ative-o e **só depois** desative o lote anterior. Vale o primeiro lote ativo, pela ordem, dentro da vigência: enquanto o anterior estiver ativo e sem fim, ele continua valendo. **Reservas já feitas mantêm o preço do lote em que foram criadas.** Desde 17/11/2026 vale o **Lote 2** (lateral R$ 3.200, central R$ 1.700, bistrô R$ 900, cadeira extra R$ 400, mesma consumação). O portal lê os preços do lote no banco. Confira também os valores divulgados no site oficial.
 5. **Termos:** o texto integral está lá. Editar cria uma nova versão, e cada reserva guarda a versão que o cliente aceitou, com data e hora.
 6. **Mesas e mapa:** o mapa inicial foi desenhado a partir da foto aérea e do croqui do Réveillon 2026 (mureta em diagonal, quiosque oval, DJ, árvore, cerca verde e calçadão), com as cadeiras de cada mesa. Para ajustar, toque em **Editar mapa**: arraste as mesas, o quiosque, o DJ e a árvore; gire a mesa selecionada com ⟲/⟳; depois toque em **Salvar posições**. Tamanho e forma de cada mesa ficam na lista logo abaixo, e o contorno da área, a mureta e a cerca ficam em "Mapa avançado" (JSON). No celular, o mapa rola para o lado para as mesas terem tamanho de toque.
 7. **Vendas e integrações:** marque **Vendas abertas no site** e toque em **Salvar**. Enquanto estiver desmarcado, o site mostra o mapa, mas não aceita pré-reservas.
 
-O painel define preços, prazos, textos da festa e mensagens de WhatsApp. A página escolhe as chamadas de acordo com o mapa. Ao trocar de edição, revise também os textos e as ofertas no HTML estático e a data e o identificador do aviso em `assets/js/reservations.js`.
+O painel define preços, prazos, textos da festa e mensagens de WhatsApp. A página escolhe as chamadas de acordo com o mapa. A estrutura do mapa e do formulário fica em `assets/js/reveillonSale.js`. A página carrega esse módulo somente no período de divulgação do mapa.
 
 ### A página pública (estrutura de venda)
 
@@ -44,7 +80,7 @@ Topo com foto → **A noite** (4 fotos com legenda) → **Incluso** → **As mes
 - A faixa **ESGOTADO** aparece no mapa até o fim da festa quando há pelo menos uma mesa à venda e todas as mesas oferecidas pela casa estão reservadas. A função pública `rv_public_event` mostra os bloqueios como reservas. Por isso, `assets/js/reveillonAvailability.js` confere os estados em `rv_table_state`, descarta os bloqueios e exige confirmação de cada mesa ativa. Um mapa vazio, inteiramente bloqueado, com negociação pendente ou sem confirmação mantém a faixa oculta.
 - Para ver os números, toque na faixa ou em **Ver os números das mesas**. A faixa passa para a área de areia. O mesmo acontece ao usar o zoom ou navegar pelas mesas com o teclado. Toque na faixa outra vez para trazê-la de volta ao centro.
 - Quando a casa libera ou reserva uma mesa, o mapa recebe a alteração em tempo real. O cliente também pode tocar em **Atualizar mapa**. A página consulta novamente ao recuperar a conexão ou voltar para a aba. Se a conexão cair, o mapa oferece a atualização manual e aguarda a reconexão. A página só consulta as mesas em resposta a essas ações e aos eventos de reserva, sem consultas periódicas.
-- O título e a descrição das prévias de compartilhamento indicam o mapa. A página só anuncia disponibilidade depois da consulta. Se a consulta falhar, ela retira os avisos anteriores e orienta o cliente a atualizar o mapa. Para marcar um tipo de mesa como esgotado nos cartões ou nas ofertas do evento, a página confere se a casa ofereceu pelo menos uma mesa daquele tipo e se todas as oferecidas estão reservadas.
+- As prévias de compartilhamento destacam a virada. A página só anuncia disponibilidade depois da consulta. Se a consulta falhar, ela retira os avisos anteriores e orienta o cliente a atualizar o mapa. Para marcar um tipo de mesa como esgotado nos cartões ou nas ofertas do evento, a página confere se a casa ofereceu pelo menos uma mesa daquele tipo e se todas as oferecidas estão reservadas.
 - Se o prazo original do saldo já passou, a simulação e a pergunta sobre pagamento mostram a data anterior e orientam a confirmar o pagamento pelo WhatsApp antes de fazer nova pré-reserva. A equipe continua responsável pelos prazos. Quem já reservou pode consultar os detalhes da festa e a pré-reserva salva no aparelho durante o prazo do sinal.
 - Com GA4 ativo na edição, `reveillon_sold_out_view` registra uma visualização do aviso por carregamento da página do evento. Uma mesma pessoa pode gerar várias visitas. A medição não transmite dados da reserva.
 - Rode `python -B tools/reveillon_availability_browser_test.py` para simular mudanças de disponibilidade e falhas locais, sem criar reservas.

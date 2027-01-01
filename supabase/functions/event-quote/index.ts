@@ -446,7 +446,7 @@ function checkPublicLimits(input: QuoteInput): QuoteInput {
   }
   if (monthDay === "12-31") {
     throw new Error(
-      "Data indisponível: em 31/12 acontece o Réveillon do Sir Fisher. Veja em reservas.sirfisher.com.br/reveillon.html.",
+      "Data indisponível para eventos particulares em 31 de dezembro. Escolha outra data para o seu evento.",
     );
   }
   if (input.guests < PUBLIC_MIN_GUESTS) {

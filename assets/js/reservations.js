@@ -1,3 +1,4 @@
+import { publicEdition } from './reveillonEditions.js';
 import { supabase } from './supabaseClient.js';
 import { fetchPublicSettings, fetchAvailableSlots, renderSlots } from './availability.js?v=20261025';
 import {
@@ -130,7 +131,7 @@ async function init() {
   dateInput.addEventListener('change', showReadableDate);
 
   form.addEventListener('submit', handleSubmit);
-  if (dateInput.value === '2026-12-31') refreshAvailability();
+  if (dateInput.value === publicEdition()?.date) refreshAvailability();
 }
 
 function checkPartySizeOverflow() {
@@ -159,12 +160,13 @@ async function handleAvailabilityInputs() {
   selectedTime = null;
 
   // A festa tem mapa próprio, inclusive para grupos maiores que o limite do salão.
-  if (dateInput.value === '2026-12-31') {
+  const edition = publicEdition();
+  if (edition && dateInput.value === edition.date) {
     whatsappCta.classList.add('hidden');
     const en = LANG === 'en';
     renderSpecialDateNotice({
       message: en ? "Check the New Year's Eve table map for availability." : 'Consulte o mapa de mesas do Réveillon.',
-      url: './reveillon.html?evento=reveillon-2027#mapa',
+      url: `./reveillon.html?evento=${encodeURIComponent(edition.slug)}#mapa`,
       cta: en ? 'View the table map' : 'Ver o mapa de mesas',
     });
     return;
@@ -225,7 +227,7 @@ async function handleAvailabilityInputs() {
 
 function specialDateNotice(date) {
   const list = Array.isArray(settings?.special_date_notices) ? settings.special_date_notices : [];
-  return date ? list.find((n) => n && n.date === date) : null;
+  return date && date >= todayISO() ? list.find((n) => n && n.date === date) : null;
 }
 
 function renderSpecialDateNotice(notice) {

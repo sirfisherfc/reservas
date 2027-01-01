@@ -31,7 +31,7 @@ export const supabase = {
     window.calls++;
     if (!window.states) throw Error('Sem rede');
     return {data:{
-      event:{id:1, name:'Réveillon 2027', timezone:'America/Fortaleza', sales_open:window.salesOpen,
+      event:{id:1, slug:'reveillon-2027', name:'Réveillon 2027', timezone:'America/Fortaleza', sales_open:window.salesOpen,
         starts_at:'2026-12-31T23:00:00Z', ends_at:window.endsAt, tracking:{ga4:window.ga4},
         balance_due_date:window.due, whatsapp_number:'5585988544274',
         texts:{balance_note:'O saldo pode ser pago até {balance_due_date}.',hero_title:'Festa',group_note:'Mesas vizinhas',
@@ -112,6 +112,7 @@ def run():
 
             # A própria data de vencimento ainda vale, inclusive no fim do dia em Fortaleza.
             page.goto(base + '/reveillon.html?due=2026-12-28')
+            page.wait_for_function("typeof window.notify === 'function'")
             page.evaluate("states=['livre']; notify()")
             page.locator('.rv-table--livre').click()
             expect(page.locator('#sim-plan')).to_contain_text('Saldo até 28/12/2026')
@@ -202,8 +203,9 @@ def run():
             expect(banner).to_be_visible()
             page.clock.fast_forward(5000)
             expect(banner).to_be_hidden()
-            expect(title).to_have_text('Evento encerrado')
-            assert 'SoldOut' not in event.text_content()
+            expect(page.locator('#archive-message')).to_contain_text('A festa terminou')
+            expect(page.locator('#rv-sale')).to_be_hidden()
+            expect(event).to_have_count(0)
             page.evaluate("""localStorage.setItem('sf_rv_last_booking',JSON.stringify({
               public_code:'TESTE',hold_expires_at:'2026-12-30T12:00:00Z',price:{},table_label:'1'
             }))""")
@@ -234,6 +236,19 @@ def run():
                 page.locator('#date').fill('')
                 expect(slots).not_to_contain_text(neutral)
                 assert page.evaluate('[calls,stateCalls]') == [0, 0]
+            page.clock.set_system_time('2027-01-01T04:59:55Z')
+            page.goto(base + '/reveillon.html?offline')
+            expect(page.locator('#load-error')).to_be_visible()
+            page.clock.fast_forward(6000)
+            expect(page.locator('#rv-archive')).to_be_visible()
+            expect(page.locator('#rv-sale')).to_be_hidden()
+            page.clock.set_fixed_time('2027-01-01T05:00:00Z')
+            for path in ['/reveillon.html', '/reveillon.html?evento=reveillon-2027#mapa']:
+                page.goto(base + path)
+                expect(page.locator('#rv-archive')).to_be_visible()
+                expect(page.locator('#rv-map, #rv-form, #event-jsonld')).to_have_count(0)
+                assert page.evaluate("typeof window.calls === 'undefined'")
+                assert 'pré-reserva' not in page.locator('body').inner_text()
             assert not errors, errors
             browser.close()
             print('REVEILLON_MAPA_DISPONIBILIDADE_E_AVISOS_OK')

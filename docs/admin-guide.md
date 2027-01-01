@@ -35,7 +35,8 @@ Reservas nunca são apagadas fisicamente — apenas mudam de status. O históric
 - **Configurações** (admin) — parâmetros gerais do site e a grade de horários recorrente por dia da semana.
 - **Bloqueios** (admin) — bloqueio pontual de um dia inteiro ou de uma faixa de horário (inicial/final) numa data específica (eventos, manutenção, datas comemorativas). A faixa bloqueia de uma vez todos os horários já configurados na grade daquele dia da semana dentro do intervalo escolhido.
 - **Usuários** (admin) — cadastro e gestão de administradores/operadores.
-- **Réveillon** — venda das mesas numeradas da noite de 31/12: mapa com status, pagamentos, portaria, resumo financeiro e configurações do evento. Admin vê e faz tudo; operador vê só o mapa (status, nome, pessoas, observações) e a portaria, **sem valores**. Manual completo em [`reveillon.md`](reveillon.md).
+- **Réveillon** aparece durante a edição. O operador consulta o mapa e a portaria, incluindo o saldo da entrada.
+- **Eventos anteriores** reúne as edições encerradas para consulta do administrador. O painel abre o resumo e mantém o mapa, a portaria e a configuração. Manual em [`reveillon.md`](reveillon.md).
 
 ## Ordenação e páginas em Reservas
 
@@ -97,7 +98,7 @@ Só reservas com status `confirmada` ocupam a disponibilidade dos horários.
 
 ## Réveillon
 
-O réveillon tem módulo próprio (tabelas `rv_*`, página `reveillon.html`, painel `admin/reveillon.html`) e **não altera** a reserva comum: lá continua sem mesa e com confirmação automática. A noite de 31/12/2026 está bloqueada em **Bloqueios**, e quem escolhe essa data no site vê o link para a página do réveillon (configuração `special_date_notices`). Passo a passo de uso no celular: [`reveillon.md`](reveillon.md).
+O Réveillon 2027 terminou. O painel mostra a edição em **Eventos anteriores**. A portaria registra marcações de recebimento. Para consultar os pagamentos, abra a reserva no resumo. A reserva comum continua com confirmação automática. Consulte o [manual do Réveillon](reveillon.md).
 
 ## Mensagem em uma data bloqueada
 

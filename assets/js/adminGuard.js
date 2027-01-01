@@ -2,13 +2,15 @@
 // A autorização "de verdade" é sempre feita pelo RLS no banco — este guard só evita que uma
 // pessoa sem perfil ativo veja a interface do painel.
 import { supabase } from './supabaseClient.js';
+import { currentEdition, pastEditions } from './reveillonEditions.js';
 
 const NAV_ITEMS = [
   { key: 'dashboard', label: 'Dashboard', href: './dashboard.html', adminOnly: false },
   { key: 'reservas', label: 'Reservas', href: './reservas.html', adminOnly: false },
   { key: 'vouchers', label: 'Vouchers', href: './vouchers.html', adminOnly: false },
   { key: 'links-marketing', label: 'Links de marketing', href: './links-marketing.html', adminOnly: true },
-  { key: 'reveillon', label: 'Réveillon', href: './reveillon.html', adminOnly: false },
+  { key: 'reveillon', label: 'Réveillon', href: './reveillon.html', visible: currentEdition },
+  { key: 'archive', label: 'Eventos anteriores', href: './reveillon.html?historico', adminOnly: true, visible: () => pastEditions().length },
   { key: 'atendimento', label: 'Atendimento Instagram', href: './atendimento.html', adminOnly: true },
   { key: 'configuracoes', label: 'Configurações', href: './configuracoes.html', adminOnly: true },
   { key: 'mailing', label: 'Mailing', href: './mailing.html', adminOnly: true },
@@ -90,6 +92,7 @@ export async function mountLayout(appUser, activeKey) {
   }
 
   const links = NAV_ITEMS
+    .filter((item) => !item.visible || item.visible())
     .filter((item) => !item.adminOnly || appUser.role === 'admin')
     .map((item) => {
       const badge = item.key === 'usuarios' && pendingCount > 0

@@ -12,7 +12,7 @@ export const supabase = {
   channel() { return this; }, on() { return this; }, subscribe(fn) { fn('SUBSCRIBED'); },
   async rpc(name) {
     const data = {
-      rv_staff_board: {event:{name:window.eventName, timezone:'America/Fortaleza'}, types:[], tables:[]},
+      rv_staff_board: {event:{slug:'reveillon-2027', name:window.eventName, timezone:'America/Fortaleza'}, types:[], tables:[]},
       rv_admin_summary: {totals:{}, by_type:[]},
       rv_admin_export: window.bookings,
       rv_door_list: window.door,
@@ -45,6 +45,7 @@ def open_panel(page, event, door, bookings, role='admin'):
         window.print = () => { window.printCalls++; };
         window.printCalls = 0;
         Object.assign(window, """ + json.dumps(fixture) + ');')
+    page.clock.set_fixed_time('2026-12-31T20:00:00Z')
     page.goto(BASE + '/admin/reveillon.html')
     expect(page.locator('#page-title')).to_have_text(event)
 

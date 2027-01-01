@@ -2,9 +2,17 @@
 
 Atualizado em 30/09/2026 (página indexável movida para o www). Este documento permite que outra IA retome o módulo de Réveillon sem depender do histórico da conversa. Manual de uso: [`reveillon.md`](reveillon.md).
 
-## Estado atual (em produção)
+## Encerramento em 01/01/2027
 
-- O módulo está publicado e **as vendas estão abertas desde 01/10/2026** (data confirmada pelo Rogério em 06/10/2026; `rv_events.sales_open = true`).
+A edição terminou às 2h de Fortaleza. O administrador encontra o histórico
+em **Eventos anteriores**. Veja como preservar os dados e publicar uma nova
+edição no [manual atualizado](reveillon.md#histórico-e-próxima-edição).
+As notas a seguir registram a preparação da edição de 2027. As chamadas de
+venda e os preços fixos saíram do HTML público.
+
+## Registro da fase de vendas
+
+- O módulo foi publicado e **as vendas abriram em 01/10/2026** (data confirmada pelo Rogério em 06/10/2026; `rv_events.sales_open = true`).
 - **Lote 2 vigente desde 17/11/2026, 11h07 de Fortaleza**, a pedido do Rogério (12 mesas vendidas no Lote 1, 10 delas entre 07 e 17/11). O Lote 1 ficou inativo, com `ends_at` nessa hora, e as reservas dele mantêm os preços gravados.
 - E-mails automáticos do réveillon **ligados** (`emails_enabled = true`). Desde 13/11/2026, a pedido do Rogério, `tracking.ga4 = true`: o navegador envia `reveillon_prebooking` só ao GA4 (o `google-ads.js` força `send_to` do GA4). Meta e ChatGPT Ads continuam **desligados** e nenhum anúncio recebe esse evento. O evento não está marcado como evento principal no GA4.
 - Chave Pix: CNPJ `37889047000168` (tipo `cnpj`). WhatsApp `5585988544274`.

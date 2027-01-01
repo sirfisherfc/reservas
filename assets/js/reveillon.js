@@ -9,8 +9,9 @@ import {
   esc, money, pct, dateBR, dateTimeBR, timeBR, longDateBR, fillTemplate, eventTextVars,
   bookingMessageVars, waHref, formatPixKey, parseDbError, renderMap, stateLabel, centerMapScroll,
 } from './reveillonCommon.js';
+import { publicEdition } from './reveillonEditions.js';
 
-const slug = new URLSearchParams(window.location.search).get('evento') || null;
+const slug = publicEdition()?.slug;
 
 let data = null;            // retorno de rv_public_event
 let vars = {};              // marcadores dos textos
@@ -30,7 +31,10 @@ const ribbon = qs('#map-sold-out');
 const mapToggle = qs('#map-toggle');
 const mapRefresh = qs('#map-refresh');
 const originalTitle = document.title;
-const originalEvent = qs('#event-jsonld').textContent;
+const jsonLd = document.createElement('script');
+jsonLd.type = 'application/ld+json';
+jsonLd.id = 'event-jsonld';
+document.head.appendChild(jsonLd);
 const originalTypes = qs('#types-cards').innerHTML;
 
 function setCompact(compact) {
@@ -58,10 +62,9 @@ svg.addEventListener('focusin', () => { if (!ribbon.hidden) setCompact(true); })
 // Carga e renderização
 // -------------------------------------------------------------------------
 function showMapError() {
-  clearTimeout(endTimer);
   showSoldOut(false);
   document.title = originalTitle;
-  qs('#event-jsonld').textContent = originalEvent;
+  jsonLd.textContent = '';
   qs('#types-cards').innerHTML = originalTypes;
   qs('#load-error').classList.remove('hidden');
   qsa('#mesa, #hero-availability, #closed-notice, #group-note, #group-faq, .rv-map-frame')
@@ -91,6 +94,8 @@ function showConnectionStatus() {
 }
 
 async function load() {
+  if (!qs('#rv-archive').hidden) return false;
+  if (!publicEdition()) return showArchive();
   const seq = ++loadSeq;
   mapRefresh.disabled = true;
   let result;
@@ -103,6 +108,10 @@ async function load() {
   if (!result) {
     showMapError();
     showConnectionStatus();
+    return false;
+  }
+  if (result.event.slug !== slug || !(Date.parse(result.event.ends_at) > Date.now())) {
+    showArchive();
     return false;
   }
   data = result;
@@ -246,32 +255,52 @@ function priceFaq() {
     <ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
 }
 
-// Dados estruturados do evento: o HTML traz a versão estática (para quem não
-// roda JS); aqui preço e disponibilidade passam a ser os do banco, por tipo.
-function syncEventJsonLd(open, available, ended) {
-  const node = qs('#event-jsonld');
-  if (!node) return;
-  try {
-    const ld = JSON.parse(originalEvent);
-    const url = 'https://reservas.sirfisher.com.br/reveillon.html';
-    // A data de abertura vem do JSON-LD da edição; preservar ao atualizar ofertas.
-    const validFrom = ld.offers?.[0]?.validFrom;
-    ld.offers = data.types.filter((ty) => ty.table_price != null).map((ty) => {
-      const ofType = open.filter((tb) => tb.type_id === ty.id);
-      const free = available && ofType.some((tb) => tb.state === 'livre');
-      const sold = !ended && data.soldOutTypes.has(ty.id);
-      return {
-        '@type': 'Offer',
-        name: `${ty.name} (valor da mesa, ${ty.included_people > 2 ? 'cobre ' : ''}${ty.included_people} pessoas)`,
-        price: Number(ty.table_price).toFixed(2),
-        priceCurrency: 'BRL',
-        availability: free ? 'https://schema.org/InStock' : sold ? 'https://schema.org/SoldOut' : undefined,
-        validFrom,
-        url,
-      };
-    });
-    node.textContent = JSON.stringify(ld);
-  } catch { /* JSON estático fica como está */ }
+// Só insere ofertas da edição publicada após uma consulta válida.
+function syncEventJsonLd(open, available) {
+  const e = data.event;
+  const url = 'https://reservas.sirfisher.com.br/reveillon';
+  const ld = {
+    '@context': 'https://schema.org', '@type': 'Event', name: e.name,
+    startDate: e.starts_at, endDate: e.ends_at, url,
+    location: { '@type': 'Place', name: e.venue_name, address: e.address },
+  };
+  ld.offers = data.types.filter((ty) => ty.table_price != null).map((ty) => {
+    const ofType = open.filter((tb) => tb.type_id === ty.id);
+    const free = available && ofType.some((tb) => tb.state === 'livre');
+    const sold = data.soldOutTypes.has(ty.id);
+    return {
+      '@type': 'Offer',
+      name: `${ty.name} (valor da mesa, ${ty.included_people > 2 ? 'cobre ' : ''}${ty.included_people} pessoas)`,
+      price: Number(ty.table_price).toFixed(2),
+      priceCurrency: 'BRL',
+      availability: free ? 'https://schema.org/InStock' : sold ? 'https://schema.org/SoldOut' : undefined,
+      url,
+    };
+  });
+  jsonLd.textContent = JSON.stringify(ld);
+}
+
+// O encerramento independe da rede e de novas consultas ao mapa.
+function scheduleArchive(deadline) {
+  clearTimeout(endTimer);
+  const remaining = deadline - Date.now();
+  if (!(remaining > 0)) return showArchive();
+  endTimer = setTimeout(() => scheduleArchive(deadline), Math.min(remaining, 2147483647));
+}
+
+function showArchive() {
+  clearTimeout(endTimer);
+  loadSeq++;
+  qs('#rv-archive').hidden = false;
+  qs('#rv-sale').hidden = true;
+  qs('#terms-dialog').close();
+  qs('#edition-name').textContent = data?.event.name || 'Réveillon no Sir Fisher';
+  qs('#footer-whatsapp').href = 'https://www.sirfisher.com.br/whatsapp/';
+  document.title = originalTitle;
+  jsonLd.remove();
+  document.removeEventListener('visibilitychange', refreshVisible);
+  window.removeEventListener('online', refreshVisible);
+  window.scrollTo(0, 0);
 }
 
 // Atualiza as chamadas junto com o mapa, inclusive quando uma mesa volta a ficar livre.
@@ -280,17 +309,15 @@ function renderAvailability() {
   const free = open.filter((tb) => tb.state === 'livre').length;
   const e = data.event;
   const t = e.texts || {};
-  const remaining = Date.parse(e.ends_at) - Date.now();
-  const ended = remaining <= 0;
-  const available = !ended && e.sales_open && free > 0;
-  const soldOut = remaining > 0 && data.soldOut;
+  const deadline = Math.min(Date.parse(e.ends_at), Date.parse(publicEdition()?.endsAt));
+  if (!(deadline > Date.now())) return showArchive();
+  scheduleArchive(deadline);
+  const available = e.sales_open && free > 0;
+  const soldOut = data.soldOut;
   showSoldOut(soldOut);
-  clearTimeout(endTimer);
-  if (remaining > 0) endTimer = setTimeout(renderAvailability, Math.min(remaining, 2147483647));
-  const status = ended ? 'Evento encerrado' : soldOut ? 'Mesas esgotadas'
+  const status = soldOut ? 'Mesas esgotadas'
     : e.sales_open ? 'Sem mesas livres no momento' : 'Vendas encerradas';
-  const info = ended ? 'Obrigado a todos que passaram a virada com a gente!'
-    : e.sales_open ? 'Se uma mesa for liberada, ela aparecerá como livre no mapa.' : 'Confira os detalhes da festa abaixo.';
+  const info = e.sales_open ? 'Se uma mesa for liberada, ela aparecerá como livre no mapa.' : 'Confira os detalhes da festa abaixo.';
   const cta = available ? 'Escolher minha mesa' : 'Ver mapa das mesas';
   setText('#hero-title', available ? t.hero_title || e.name : status);
   setText('#hero-subtitle', available ? fillTemplate(t.hero_subtitle, vars) : soldOut ? `Obrigado a todos que reservaram! ${info}` : info);
@@ -298,7 +325,7 @@ function renderAvailability() {
   setText('#sticky-cta', cta);
   setText('#map-title', available ? 'Escolha sua mesa no mapa' : 'Mapa das mesas');
   setText('#map-hint', available ? 'Toque numa mesa livre para ver o valor.' : info);
-  qs('#closed-notice').classList.toggle('hidden', ended || !!e.sales_open);
+  qs('#closed-notice').classList.toggle('hidden', !!e.sales_open);
   qsa('#group-note, #group-faq').forEach((node) => node.classList.toggle('hidden', !available || free < 2));
   setText('#final-title', available ? t.final_title || e.name : 'Já reservou sua mesa?');
   setText('#final-subtitle', available ? fillTemplate(t.final_subtitle, vars) : 'Confira o horário, o endereço e o que está incluso na sua reserva.');
@@ -320,13 +347,13 @@ function renderAvailability() {
     ? `${free === 1 ? 'Resta 1' : 'Restam ' + free} das ${open.length} mesas.` : '';
   avail.textContent = msg;
   avail.classList.toggle('hidden', !msg);
-  syncEventJsonLd(open, available, ended);
+  syncEventJsonLd(open, available);
 
   qs('#types-cards').innerHTML = data.types.map((ty) => {
     const ofType = open.filter((tb) => tb.type_id === ty.id);
     if (!ofType.length) return '';
     const n = available ? ofType.filter((tb) => tb.state === 'livre').length : 0;
-    const left = !ended && data.soldOutTypes.has(ty.id) ? 'Esgotadas'
+    const left = data.soldOutTypes.has(ty.id) ? 'Esgotadas'
       : n === 0 ? 'Indisponíveis' : n === 1 ? 'Última disponível' : `${n} disponíveis`;
     const inc = ty.included_people;
     let people = `Valor da mesa para até ${inc} pessoas`;
@@ -825,11 +852,14 @@ function subscribe() {
 }
 
 function init() {
+  scheduleArchive(Date.parse(publicEdition()?.endsAt));
   initAttribution();
   mapRefresh.addEventListener('click', () => refresh());
   document.addEventListener('visibilitychange', refreshVisible);
   window.addEventListener('online', refreshVisible);
-  refresh();
+  refresh().then(() => {
+    if (location.hash === '#mapa') qs('#mapa').scrollIntoView();
+  });
 }
 
 init();

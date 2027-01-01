@@ -15,8 +15,8 @@
   color: var(--rv-ink);
 }
 .rv .masthead { background: var(--rv-bg); padding: 14px 0 10px; }
-/* Logo maior só nesta página (56px × 1,75). */
-.rv .masthead__logo { height: 98px; }
+/* Respeita o limite da largura útil no celular. */
+.rv .masthead__logo { width: min(100%, 315px); height: auto; }
 
 .rv-main .section { padding: 14px 12px; }
 .rv-small { font-size: .88rem; }
@@ -468,4 +468,31 @@
   white-space: pre-wrap;
   font-size: .9rem;
   line-height: 1.6;
+}
+
+/* Fora do período de vendas a página funciona mesmo sem JavaScript. */
+.rv-archive:not([hidden]) {
+  display: grid;
+  align-items: center;
+  max-width: 880px;
+  margin: 12px auto 0;
+  padding: 0 20px;
+  gap: 28px;
+}
+.rv-archive__photo {
+  width: 100%;
+  height: clamp(190px, 34svh, 370px);
+  object-fit: cover;
+  object-position: 50% 55%;
+  border-radius: var(--radius-lg);
+  background: var(--rv-ink);
+}
+.rv-archive__copy .rv-h2 { font-size: clamp(2.35rem, 5vw, 3.4rem); margin-bottom: 16px; text-wrap: balance; }
+.rv-archive__copy .btn { margin: 12px 0 6px; }
+.rv-archive__copy .rv-link { margin: 4px 18px 0 0; padding: 10px 0; }
+.rv .site-footer, .rv .site-footer a { color: var(--rv-ink); text-shadow: none; }
+.rv-archive:not([hidden]) ~ .site-footer { padding: 24px 20px; }
+@media (min-width: 760px) {
+  .rv-archive:not([hidden]) { grid-template-columns: 5fr 6fr; gap: 7%; margin-top: 32px; }
+  .rv-archive__photo { height: clamp(390px, 59svh, 580px); }
 }

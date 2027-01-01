@@ -48,7 +48,7 @@ Chave, cobrança, tratamento de dados e teste real continuam pendentes.
 
 ```
 index.html, cancelar.html   — site público
-reveillon.html              — venda das mesas do Réveillon (módulo separado)
+reveillon.html              — Réveillon, com mapa durante a edição e agradecimento após a festa
 admin/                      — painel administrativo
 assets/css/, assets/js/     — estilos e módulos JS
 supabase/                   — schema.sql, functions.sql, rls.sql, seed.sql; reveillon-*.sql (módulo de Réveillon)

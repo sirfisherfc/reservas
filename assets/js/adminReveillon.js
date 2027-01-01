@@ -9,7 +9,10 @@ import {
   esc, money, pct, dateBR, dateTimeBR, timeBR, countdown, fillTemplate, bookingMessageVars,
   waHref, parseDbError, renderMap, stateLabel, centerMapScroll,
 } from './reveillonCommon.js';
+import { currentEdition, editions, isArchived, pastEditions } from './reveillonEditions.js';
 
+let edition;
+let archived = false;
 let appUser = null;
 let isAdmin = false;
 let board = null;
@@ -67,21 +70,55 @@ function alertPage(text, type = 'danger') {
 // Inicialização
 // -------------------------------------------------------------------------
 async function init() {
-  appUser = await requireStaff({ adminOnly: false });
+  const params = new URLSearchParams(location.search);
+  const requested = params.get('evento');
+  const past = pastEditions();
+  edition = requested ? editions.find((item) => item.slug === requested)
+    : (params.has('historico') ? past[0] : currentEdition() || past[0]);
+  archived = isArchived(edition);
+  appUser = await requireStaff({ adminOnly: archived });
   if (!appUser) return;
   isAdmin = appUser.role === 'admin';
-  await mountLayout(appUser, 'reveillon');
+  await mountLayout(appUser, archived ? 'archive' : 'reveillon');
+  if (!edition || (archived && !isAdmin)) {
+    qsa('.rv-tabs, .rv-panel').forEach((node) => node.remove());
+    alertPage('Esta edição está indisponível.');
+    return;
+  }
+  if (archived) {
+    qs('#archive-notice').classList.remove('hidden');
+    qs('#archive-door').classList.remove('hidden');
+    qs('[data-tab="config"]').textContent = 'Configuração';
+    qs('#list-status').value = '';
+    qsa('[data-print-reception], .rv-door .print-only').forEach((node) => node.remove());
+    if (past.length > 1) {
+      const select = qs('#edition-select');
+      for (const item of past) select.add(new Option(item.name, item.slug));
+      select.value = edition.slug;
+      select.addEventListener('change', () => {
+        location.href = './reveillon.html?historico&evento=' + encodeURIComponent(select.value);
+      });
+      qs('#edition-picker').classList.remove('hidden');
+    }
+  }
   if (!isAdmin) qsa('[data-admin]').forEach((b) => b.remove());
 
   qsa('.rv-tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   wireDoor();
   wireSummary();
-  wireEditBar();
+  if (!archived) wireEditBar();
 
   await loadBoard();
   centerMapScroll(qs('#rv-map'));
+  if (archived) {
+    if (board) switchTab('resumo');
+    return;
+  }
   subscribe();
-  setInterval(() => { if (!editMode && board) drawMap(); }, 30000);
+  setInterval(() => {
+    if (isArchived(edition)) location.reload();
+    else if (!editMode && board) drawMap();
+  }, 30000);
 }
 
 function switchTab(tab) {
@@ -99,9 +136,13 @@ function switchTab(tab) {
 // Mapa
 // -------------------------------------------------------------------------
 async function loadBoard() {
-  const { data, error } = await supabase.rpc('rv_staff_board', { p_slug: null });
+  const { data, error } = await supabase.rpc('rv_staff_board', { p_slug: edition.slug });
   if (error) {
     alertPage(rpcError(error));
+    return;
+  }
+  if (data.event.slug !== edition.slug) {
+    alertPage('A edição recebida difere da solicitada. Recarregue a página.');
     return;
   }
   board = data;
@@ -270,7 +311,7 @@ function openTableSheet(tableId) {
     t.blocked ? ['Lugares bloqueados', t.blocked_seats] : null,
     negotiating ? ['Negociação', t.negotiation_note || 'sem observação · sem prazo'] : null,
   ]);
-  if (isAdmin) {
+  if (isAdmin && !archived) {
     if (blocked) {
       body += `<div class="rv-actions"><button class="btn btn--outline rv-wide" id="edit-block-btn" type="button">Alterar lugares bloqueados</button><button class="btn btn--primary rv-wide rv-big" id="unblock-btn" type="button">Desbloquear mesa</button></div>`;
     } else if (negotiating) {
@@ -398,10 +439,10 @@ function renderBookingSheet(d) {
       <div class="${Number(p.balance) > 0 && active ? 'is-due' : ''}"><span>Saldo</span><strong>${money(p.balance)}</strong>${orPix(p.balance, p.balance_pix, 'small')}</div>
     </div>`;
 
-  if (active) {
+  if (active && !archived) {
     html += `<div class="rv-actions"><button class="btn btn--primary rv-wide rv-big" id="pay-btn" type="button">Registrar pagamento</button></div>`;
   }
-  if (d.status === 'expirada') {
+  if (!archived && d.status === 'expirada') {
     html += `<div class="rv-actions"><button class="btn btn--primary rv-wide rv-big" id="reactivate-btn" type="button">Reativar reserva</button></div>
       <p class="text-soft">Volta a pré-reserva na mesma mesa e com o mesmo valor. Depois, registre o pagamento.</p>`;
   }
@@ -429,7 +470,7 @@ function renderBookingSheet(d) {
     d.cancel_reason ? ['Motivo do cancelamento', d.cancel_reason] : null,
   ]);
 
-  html += `<p class="rv-subhead">WhatsApp para o cliente</p>
+  if (!archived) html += `<p class="rv-subhead">WhatsApp para o cliente</p>
     <div class="rv-actions">
       <a class="btn btn--wa" target="_blank" rel="noopener" href="${wa('cobranca_sinal')}">Cobrar sinal</a>
       <a class="btn btn--wa" target="_blank" rel="noopener" href="${wa('sinal_recebido')}">Sinal recebido</a>
@@ -437,7 +478,7 @@ function renderBookingSheet(d) {
       <a class="btn btn--wa" target="_blank" rel="noopener" href="${wa('confirmacao_final')}">Confirmação final</a>
     </div>`;
 
-  if (active) {
+  if (active && !archived) {
     html += `<p class="rv-subhead">Ações</p><div class="rv-actions">
       <button class="btn btn--outline" type="button" data-act="discount">Desconto</button>
       ${d.status !== 'quitada' ? '<button class="btn btn--outline" type="button" data-act="paid">Marcar quitada</button>' : ''}
@@ -453,7 +494,7 @@ function renderBookingSheet(d) {
     ? `<ul class="rv-payments">${d.payments.map((pay) => `
         <li class="${pay.voided_at ? 'is-void' : ''}"><div><strong>${money(pay.amount)}</strong> · ${esc(METHOD_LABELS[pay.method] || pay.method)}
           <br><small class="text-soft">${esc(dateTimeBR(pay.paid_at, tz))}${pay.payer_name ? ' · ' + esc(pay.payer_name) : ''} · por ${esc(pay.created_by || '—')}${pay.voided_at ? ' · estornado: ' + esc(pay.void_reason || '') : ''}</small></div>
-          ${pay.voided_at ? '' : `<button type="button" data-void="${esc(pay.id)}">estornar</button>`}</li>`).join('')}</ul>`
+          ${archived || pay.voided_at ? '' : `<button type="button" data-void="${esc(pay.id)}">estornar</button>`}</li>`).join('')}</ul>`
     : '<p class="text-soft">Nenhum pagamento registrado.</p>';
 
   html += `<details style="margin-top:12px;"><summary class="rv-subhead" style="cursor:pointer;">Histórico</summary>
@@ -889,6 +930,7 @@ function wireDoor() {
       { key: 'status_txt', label: 'Status' },
       { key: 'to_receive', label: 'A receber (cartão)' }, { key: 'to_receive_pix', label: 'A receber (Pix)' },
       { key: 'public_code', label: 'Código' },
+      { key: 'door_received_at', label: 'Marcação de recebimento' },
       { key: 'customer_notes', label: 'Obs. cliente' }, { key: 'internal_notes', label: 'Obs. interna' },
     ];
     const rows = doorRows.map((r) => ({ ...r, status_txt: stateLabel(r.status) }));
@@ -897,7 +939,7 @@ function wireDoor() {
 }
 
 async function loadDoor() {
-  const { data, error } = await supabase.rpc('rv_door_list', { p_slug: null });
+  const { data, error } = await supabase.rpc('rv_door_list', { p_slug: edition.slug });
   if (error) { alertPage(rpcError(error)); return; }
   doorRows = data || [];
   const e = board?.event;
@@ -915,17 +957,18 @@ function renderDoor() {
       <td>${statusBadge(r.status)}</td>
       <td class="rv-door-due">${doorDue(r)}</td>
       <td class="rv-door-obs">${doorNotesButton(r)}</td>
-      <td class="print-only">☐</td></tr>${doorNotesRow(r)}`).join('')
+      ${archived ? '' : '<td class="print-only">☐</td>'}</tr>${doorNotesRow(r)}`).join('')
     : '<tr><td colspan="7" class="empty-state">Nenhuma reserva ativa.</td></tr>';
   const people = rows.reduce((s, r) => s + Number(r.people), 0);
   const infants = rows.reduce((s, r) => s + Number(r.infants), 0);
   const open = rows.filter((r) => Number(r.to_receive || 0) > 0 && !r.door_received_at);
-  const done = rows.filter((r) => Number(r.to_receive || 0) > 0 && r.door_received_at).length;
+  const done = rows.filter((r) => r.door_received_at).length;
   const due = open.reduce((s, r) => s + Number(r.to_receive || 0), 0);
   const duePix = open.reduce((s, r) => s + Number(r.to_receive_pix || 0), 0);
   qs('#door-total').textContent = `${rows.length} mesas · ${people} pessoas${infants ? ` + ${infants} de colo` : ''}`
-    + (open.length ? ` · ${open.length === 1 ? 'falta 1 mesa' : `faltam ${open.length} mesas`}: ${money(duePix)} no Pix ou ${money(due)} no cartão` : '')
-    + (done ? ` · ${done === 1 ? '1 já acertou' : `${done} já acertaram`} na portaria` : '');
+    + (archived ? ` · ${done} com marcação de recebimento` : '')
+    + (!archived && open.length ? ` · ${open.length === 1 ? 'falta 1 mesa' : `faltam ${open.length} mesas`}: ${money(duePix)} no Pix ou ${money(due)} no cartão` : '')
+    + (!archived && done ? ` · ${done === 1 ? '1 já acertou' : `${done} já acertaram`} na portaria` : '');
 }
 
 // Saldo a cobrar na entrada: cartão (crédito/débito) pelo valor cheio; Pix com o desconto do evento.
@@ -948,15 +991,18 @@ function doorNotesRow(r) {
 // A marcação "Recebido" é só apoio da portaria: não registra pagamento nem muda o saldo.
 function doorDue(r) {
   const due = Number(r.to_receive || 0);
-  if (due <= 0) return '<span class="text-soft">Nada a receber</span>';
+  if (due <= 0 && !(archived && r.door_received_at)) return '<span class="text-soft">Nada a receber</span>';
   const done = !!r.door_received_at;
   const who = done ? `${timeBR(r.door_received_at)}${r.door_received_by ? ` · ${esc(r.door_received_by)}` : ''}` : '';
+  if (archived) return done ? `Recebido <small>${who}</small>`
+    : `<strong>${money(due)}</strong><br><small>Sem marcação</small>`;
   return `<div class="${done ? 'rv-door-done' : ''}"><strong>Pix ${money(Number(r.to_receive_pix || 0))}</strong><br><small>Crédito/débito ${money(due)}</small></div>
     <label class="rv-door-mark no-print"><input type="checkbox" data-code="${esc(r.public_code)}"${done ? ' checked' : ''}> Recebido${done ? ` <small>${who}</small>` : ''}</label>
     ${done ? `<span class="print-only">Recebido ${who}</span>` : ''}`;
 }
 
 async function onDoorMark(ev) {
+  if (archived || isArchived(edition)) return;
   const box = ev.target.closest('input[type="checkbox"][data-code]');
   if (!box) return;
   box.disabled = true;
@@ -995,8 +1041,8 @@ async function printReception() {
   buttons.forEach((btn) => setLoading(btn, true, 'Preparando…'));
   try {
     const [bookings, door] = await Promise.all([
-      supabase.rpc('rv_admin_export', { p_slug: null }),
-      supabase.rpc('rv_door_list', { p_slug: null }),
+      supabase.rpc('rv_admin_export', { p_slug: edition.slug }),
+      supabase.rpc('rv_door_list', { p_slug: edition.slug }),
     ]);
     if (bookings.error || door.error) {
       showToast(rpcError(bookings.error || door.error), 'danger');
@@ -1080,8 +1126,8 @@ function compareListRows(a, b) {
 async function loadSummary() {
   if (!isAdmin) return;
   const [s, x] = await Promise.all([
-    supabase.rpc('rv_admin_summary', { p_slug: null }),
-    supabase.rpc('rv_admin_export', { p_slug: null }),
+    supabase.rpc('rv_admin_summary', { p_slug: edition.slug }),
+    supabase.rpc('rv_admin_export', { p_slug: edition.slug }),
   ]);
   if (s.error || x.error) { alertPage(rpcError(s.error || x.error)); return; }
   // "ordem" guarda a ordem do mapa, usada na coluna Mesa e para desempatar.
@@ -1370,6 +1416,12 @@ function renderConfig() {
       <button class="btn btn--success rv-save" type="button" id="save-map">Salvar mapa avançado</button>
     </div></details>`;
 
+  if (archived) {
+    qsa('#config-root input, #config-root select, #config-root textarea').forEach((el) => { el.disabled = true; });
+    qsa('#config-root button, #config-root .hint').forEach((el) => el.remove());
+    qs('#c-sales').closest('label').textContent = 'Vendas encerradas';
+    return;
+  }
   wireConfig();
 }
 
